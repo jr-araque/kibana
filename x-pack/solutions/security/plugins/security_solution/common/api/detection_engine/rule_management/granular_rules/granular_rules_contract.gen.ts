@@ -156,7 +156,17 @@ export const GranularRulesFilter = lazySchema(() => z.union([KqlRulesFilter, Nam
 export type GranularRulesFilter = z.infer<typeof GranularRulesFilter>;
 
 export const GranularRulesFacetCategory = lazySchema(() =>
-  z.enum(['tags', 'enabled', 'updatedBy', 'createdBy', 'lastRunOutcome', 'isCustomized', 'type'])
+  z.enum([
+    'tags',
+    'enabled',
+    'updatedBy',
+    'createdBy',
+    'lastRunOutcome',
+    'isCustomized',
+    'type',
+    'severity',
+    'source',
+  ])
 );
 export type GranularRulesFacetCategory = z.infer<typeof GranularRulesFacetCategory>;
 export type GranularRulesFacetCategoryEnum = typeof GranularRulesFacetCategory.enum;
