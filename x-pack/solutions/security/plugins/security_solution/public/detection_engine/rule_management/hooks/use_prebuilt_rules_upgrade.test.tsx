@@ -72,6 +72,40 @@ describe('usePrebuiltRulesUpgrade', () => {
     mockUsePrebuiltRulesUpgradeReview.mockReturnValue(buildReviewResult());
   });
 
+  it.each([true, false])(
+    'scopes both update-all variants and review to enabled=%s',
+    async (enabled) => {
+      mockUsePrebuiltRulesCustomizationStatus.mockReturnValue({
+        isRulesCustomizationEnabled: false,
+      });
+      const { result } = renderHook(
+        () =>
+          usePrebuiltRulesUpgrade({
+            filterOptions: { enabled },
+            pagination: { page: 2, perPage: 1 },
+          }),
+        { wrapper: TestProviders }
+      );
+
+      expect(mockUsePrebuiltRulesUpgradeReview).toHaveBeenCalledWith(
+        expect.objectContaining({
+          page: 2,
+          perPage: 1,
+          filterOptions: expect.objectContaining({ enabled }),
+        }),
+        expect.anything()
+      );
+      await act(async () => {
+        await result.current.upgradeAllRules();
+        await result.current.upgradeAllRulesToTarget();
+      });
+      expect(mutateAsync.mock.calls.map(([request]) => request)).toEqual([
+        { mode: 'ALL_RULES', pick_version: 'TARGET', filter: { enabled } },
+        { mode: 'ALL_RULES', pick_version: 'TARGET', filter: { enabled } },
+      ]);
+    }
+  );
+
   it('exposes upgradeRulesToTarget as a function on the returned object', () => {
     const { result } = renderHook(() => usePrebuiltRulesUpgrade({}), {
       wrapper: TestProviders,
