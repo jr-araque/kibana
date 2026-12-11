@@ -72,40 +72,6 @@ describe('usePrebuiltRulesUpgrade', () => {
     mockUsePrebuiltRulesUpgradeReview.mockReturnValue(buildReviewResult());
   });
 
-  it.each([true, false])(
-    'scopes both update-all variants and review to enabled=%s',
-    async (enabled) => {
-      mockUsePrebuiltRulesCustomizationStatus.mockReturnValue({
-        isRulesCustomizationEnabled: false,
-      });
-      const { result } = renderHook(
-        () =>
-          usePrebuiltRulesUpgrade({
-            filterOptions: { enabled },
-            pagination: { page: 2, perPage: 1 },
-          }),
-        { wrapper: TestProviders }
-      );
-
-      expect(mockUsePrebuiltRulesUpgradeReview).toHaveBeenCalledWith(
-        expect.objectContaining({
-          page: 2,
-          perPage: 1,
-          filterOptions: expect.objectContaining({ enabled }),
-        }),
-        expect.anything()
-      );
-      await act(async () => {
-        await result.current.upgradeAllRules();
-        await result.current.upgradeAllRulesToTarget();
-      });
-      expect(mutateAsync.mock.calls.map(([request]) => request)).toEqual([
-        { mode: 'ALL_RULES', pick_version: 'TARGET', filter: { enabled } },
-        { mode: 'ALL_RULES', pick_version: 'TARGET', filter: { enabled } },
-      ]);
-    }
-  );
-
   it('exposes upgradeRulesToTarget as a function on the returned object', () => {
     const { result } = renderHook(() => usePrebuiltRulesUpgrade({}), {
       wrapper: TestProviders,
@@ -286,6 +252,7 @@ describe('usePrebuiltRulesUpgrade', () => {
             filterOptions: {
               tags: ['tag-a'],
               customizationStatus: RuleCustomizationStatus.CUSTOMIZED,
+              enabled: false,
             },
           }),
         { wrapper: TestProviders }
@@ -302,7 +269,26 @@ describe('usePrebuiltRulesUpgrade', () => {
           name: 'windows',
           tags: ['tag-a'],
           customization_status: RuleCustomizationStatus.CUSTOMIZED,
+          enabled: false,
         },
+      });
+    });
+
+    it('does not restrict by status, so enabled and disabled rules are both upgraded, when no status filter is active', async () => {
+      const { result } = renderHook(
+        () => usePrebuiltRulesUpgrade({ filterOptions: { tags: ['tag-a'] } }),
+        { wrapper: TestProviders }
+      );
+
+      await act(async () => {
+        await result.current.upgradeAllRulesToTarget();
+      });
+
+      // No `enabled` key means no status restriction; toStrictEqual also rejects `enabled: undefined`
+      expect(mutateAsync.mock.calls[0][0]).toStrictEqual({
+        mode: 'ALL_RULES',
+        pick_version: 'TARGET',
+        filter: { tags: ['tag-a'] },
       });
     });
 
@@ -429,6 +415,28 @@ describe('usePrebuiltRulesUpgrade', () => {
       ).resolves.not.toThrow();
 
       expect(result.current.loadingRules).toEqual([]);
+    });
+  });
+
+  describe('upgradeAllRules', () => {
+    it('scopes the MERGED dry run to the active filters', async () => {
+      const { result } = renderHook(
+        () => usePrebuiltRulesUpgrade({ filterOptions: { enabled: false } }),
+        { wrapper: TestProviders }
+      );
+
+      await act(async () => {
+        await result.current.upgradeAllRules();
+      });
+
+      expect(mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mode: 'ALL_RULES',
+          pick_version: 'MERGED',
+          dry_run: true,
+          filter: { enabled: false },
+        })
+      );
     });
   });
 
