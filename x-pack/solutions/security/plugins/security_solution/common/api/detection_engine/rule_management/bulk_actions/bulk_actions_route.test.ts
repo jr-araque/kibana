@@ -65,6 +65,39 @@ describe('Perform bulk action request schema', () => {
       });
     });
 
+    test('preserves a top-level named filter alongside the KQL string', () => {
+      const payload = {
+        action: BulkActionTypeEnum.enable,
+        query: 'name: test',
+        filter: { mode: 'filters', filters: { state: { include: ['disabled'] } } },
+      };
+      const result = PerformRulesBulkActionRequestBody.safeParse(payload);
+      expectParseSuccess(result);
+      expect(result.data).toEqual(payload);
+    });
+
+    test('preserves legacy search alongside the named filter', () => {
+      const payload = {
+        action: BulkActionTypeEnum.enable,
+        filter: { mode: 'filters', filters: { state: { include: ['disabled'] } } },
+        search: { term: 'sql', mode: 'legacy' },
+      };
+      const result = PerformRulesBulkActionRequestBody.safeParse(payload);
+      expectParseSuccess(result);
+      expect(result.data).toMatchObject(payload);
+    });
+
+    test.each([
+      { query: { select_all: true } },
+      { filter: { mode: 'filters', filters: { enabeld: false } } },
+      { filter: { mode: 'KQL', term: 'name: test' } },
+      { search: { term: 'sql', mode: 'semantic' } },
+    ])('rejects malformed or unsupported selectors instead of dropping them: %j', (selector) => {
+      expectParseError(
+        PerformRulesBulkActionRequestBody.safeParse({ action: 'delete', ...selector })
+      );
+    });
+
     test('invalid request: wrong type for ids', () => {
       const payload = {
         ids: 'mock',

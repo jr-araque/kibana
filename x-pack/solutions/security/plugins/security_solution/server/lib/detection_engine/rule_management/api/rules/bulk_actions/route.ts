@@ -57,6 +57,11 @@ import { bulkScheduleBackfill } from './bulk_schedule_rule_run';
 import { createPrebuiltRuleAssetsClient } from '../../../../prebuilt_rules/logic/rule_assets/prebuilt_rule_assets_client';
 import { checkAlertSuppressionBulkEditSupport } from '../../../logic/bulk_actions/check_alert_suppression_bulk_edit_support';
 import { bulkScheduleRuleGapFilling } from './bulk_schedule_rule_gap_filling';
+import { buildGranularRulesKql } from '../../../logic/search/build_granular_rules_kql';
+import {
+  MAX_SEARCH_RULES_SEARCH_TERM_LENGTH,
+  validateGranularRulesFilter,
+} from '../search_rules/request_schema_validation';
 
 const MAX_RULES_TO_PROCESS_TOTAL = 10000;
 // The alerting layer converts IDs into a KQL "OR" boolean query (one should-clause per ID).
@@ -74,6 +79,44 @@ interface ValidationError {
   statusCode: number;
 }
 
+/** Checks `filter` and `search`, the named alternative to `query` and `ids`. */
+const validateNamedSelection = (
+  body: PerformRulesBulkActionRequestBody
+): ValidationError | undefined => {
+  if (body.query !== undefined && (body.filter || body.search)) {
+    return {
+      body: 'Both query and filter or search are sent. Define either query or filter and search in request payload.',
+      statusCode: 400,
+    };
+  }
+
+  if (body.ids && (body.filter || body.search)) {
+    return {
+      body: 'Both filter or search and ids are sent. Define either ids or filter and search in request payload.',
+      statusCode: 400,
+    };
+  }
+
+  const [filterError] = validateGranularRulesFilter(body.filter);
+  if (filterError) {
+    return { body: filterError, statusCode: 400 };
+  }
+
+  // Unlike listing, a blank search here would widen a write to every rule.
+  if (body.search && !body.search.term.trim()) {
+    return { body: 'search.term must not be blank', statusCode: 400 };
+  }
+
+  if (body.search && body.search.term.length > MAX_SEARCH_RULES_SEARCH_TERM_LENGTH) {
+    return {
+      body: `search.term exceeds maximum length of ${MAX_SEARCH_RULES_SEARCH_TERM_LENGTH}`,
+      statusCode: 400,
+    };
+  }
+
+  return undefined;
+};
+
 const validateBulkAction = (
   body: PerformRulesBulkActionRequestBody
 ): ValidationError | undefined => {
@@ -89,6 +132,11 @@ const validateBulkAction = (
       body: `Both query and ids are sent. Define either ids or query in request payload.`,
       statusCode: 400,
     };
+  }
+
+  const namedSelectionError = validateNamedSelection(body);
+  if (namedSelectionError) {
+    return namedSelectionError;
   }
 
   const ruleExecutionGapBodyParamsSet = new Set([
@@ -114,6 +162,14 @@ const validateBulkAction = (
 
   return undefined;
 };
+
+/** Named `filter` and `search` replace `query`. Validation ensures they are not combined. */
+const resolveBulkActionQuery = ({
+  query,
+  filter,
+  search,
+}: PerformRulesBulkActionRequestBody): string | undefined =>
+  filter || search ? buildGranularRulesKql({ filter, search }) : query || undefined;
 
 const prepareGapParams = ({
   gapFillStatuses,
@@ -234,6 +290,7 @@ export const performBulkActionRoute = (
         // when route is finished by timeout, aborted$ is not getting fired
         request.events.completed$.subscribe(() => abortController.abort());
         try {
+          const query = resolveBulkActionQuery(body);
           const ctx = await context.resolve([
             'core',
             'securitySolution',
@@ -268,7 +325,6 @@ export const performBulkActionRoute = (
             savedObjectsClient,
           });
 
-          const query = body.query !== '' ? body.query : undefined;
           const gapParams = prepareGapParams({
             gapFillStatuses: body.gap_fill_statuses,
             gapsRangeStart: body.gaps_range_start,

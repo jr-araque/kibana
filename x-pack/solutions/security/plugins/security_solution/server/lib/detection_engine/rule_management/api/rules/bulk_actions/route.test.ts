@@ -31,6 +31,7 @@ import { DETECTION_RULE_DUPLICATE_EVENT } from '../../../../../telemetry/event_b
 import { analyticsServiceMock } from '@kbn/core/server/mocks';
 import { createMockEndpointAppContextService } from '../../../../../../endpoint/mocks';
 import { validateRuleResponseActions as _validateRuleResponseActions } from '../../../../../../endpoint/services';
+import { convertRuleSearchTermToKQL } from '../../../../../../../common/detection_engine/rule_management/rule_filtering';
 import { duplicateExceptions as _duplicateExceptions } from '../../../logic/actions/duplicate_exceptions';
 
 jest.mock('../../../../../machine_learning/authz');
@@ -80,6 +81,89 @@ describe('Perform bulk action route', () => {
   afterEach(() => {
     jest.clearAllMocks();
     jest.restoreAllMocks();
+  });
+
+  it('selects all rules matching a named filter', async () => {
+    const response = await server.inject(
+      {
+        ...getBulkDisableRuleActionRequest(),
+        body: {
+          action: 'disable',
+          filter: { mode: 'filters', filters: { state: { include: ['disabled'] } } },
+        },
+      },
+      requestContextMock.convertContext(context)
+    );
+
+    expect(response.status).toBe(200);
+    const [find] = clients.rulesClient.find.mock.calls;
+    expect(find[0]?.options?.filter).toContain('alert.attributes.enabled: (false)');
+  });
+
+  it('combines a named filter with legacy search', async () => {
+    const response = await server.inject(
+      {
+        ...getBulkDisableRuleActionRequest(),
+        body: {
+          action: 'disable',
+          filter: { mode: 'filters', filters: { state: { include: ['disabled'] } } },
+          search: { term: 'sql', mode: 'legacy' },
+        },
+      },
+      requestContextMock.convertContext(context)
+    );
+
+    expect(response.status).toBe(200);
+    const [find] = clients.rulesClient.find.mock.calls;
+    expect(find[0]?.options?.filter).toContain(
+      `alert.attributes.enabled: (false) AND (${convertRuleSearchTermToKQL('sql')})`
+    );
+  });
+
+  it('selects rules with the same legacy search the listing uses', async () => {
+    const term = 'Container Workload Protection';
+    const response = await server.inject(
+      {
+        ...getBulkDisableRuleActionRequest(),
+        body: { action: 'disable', search: { term, mode: 'legacy' } },
+      },
+      requestContextMock.convertContext(context)
+    );
+
+    expect(response.status).toBe(200);
+    const [find] = clients.rulesClient.find.mock.calls;
+    expect(find[0]?.options?.filter).toContain(`(${convertRuleSearchTermToKQL(term)})`);
+  });
+
+  it.each([
+    { filter: { mode: 'filters', filters: {} } },
+    { filter: { mode: 'filters', filters: { tags: {} } } },
+    { filter: { mode: 'filters', filters: { state: {} } } },
+    {
+      filter: { mode: 'filters', filters: { state: { include: ['disabled'] } } },
+      ids: ['rule-id'],
+    },
+    {
+      query: 'alert.attributes.name: x',
+      filter: { mode: 'filters', filters: { state: { include: ['disabled'] } } },
+    },
+    { query: '', filter: { mode: 'filters', filters: { state: { include: ['disabled'] } } } },
+    { query: 'alert.attributes.name: x', search: { term: 'sql' } },
+    { search: { term: '   ' } },
+    { search: { term: 'sql' }, ids: ['rule-id'] },
+    { search: { term: 'a'.repeat(1001) } },
+  ])('rejects invalid named filters %j before resolving any rules', async (body) => {
+    const response = await server.inject(
+      {
+        ...getBulkDisableRuleActionRequest(),
+        body: { action: 'disable', ...body },
+      },
+      requestContextMock.convertContext(context)
+    );
+
+    expect(response.status).toBe(400);
+    expect(clients.rulesClient.find).not.toHaveBeenCalled();
+    expect(clients.rulesClient.bulkGetRules).not.toHaveBeenCalled();
   });
 
   describe('status codes', () => {

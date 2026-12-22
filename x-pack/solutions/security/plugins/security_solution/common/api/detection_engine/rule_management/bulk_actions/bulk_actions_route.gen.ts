@@ -19,6 +19,10 @@ import { BooleanFromString } from '@kbn/zod-helpers/v4';
 
 import { RuleResponse } from '../../model/rule_schema/rule_schemas.gen';
 import {
+  NamedRulesFilter,
+  GranularRulesSearch,
+} from '../granular_rules/granular_rules_contract.gen';
+import {
   GapFillStatus,
   RuleActionGroup,
   RuleActionId,
@@ -137,8 +141,20 @@ export const BulkActionBase = lazySchema(() =>
      */
     query: z.string().optional().describe('Query to filter rules.'),
     /**
+     * Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+     */
+    filter: NamedRulesFilter.optional().describe(
+      'Named filter for the rules to act on. Requires Kibana 9.7.0 or later.'
+    ),
+    /**
+     * Free-text search for the rules to act on, interpreted like the rules table search. Requires Kibana 9.7.0 or later.
+     */
+    search: GranularRulesSearch.optional().describe(
+      'Free-text search for the rules to act on, interpreted like the rules table search. Requires Kibana 9.7.0 or later.'
+    ),
+    /**
       * Array of rule `id`s to which a bulk action will be applied. Do not use rule's `rule_id` here.
-Only valid when query property is undefined.
+Only valid when query, filter and search are omitted.
 
       */
     ids: z
@@ -146,7 +162,7 @@ Only valid when query property is undefined.
       .min(1)
       .optional()
       .describe(
-        "Array of rule `id`s to which a bulk action will be applied. Do not use rule's `rule_id` here.\nOnly valid when query property is undefined.\n"
+        "Array of rule `id`s to which a bulk action will be applied. Do not use rule's `rule_id` here.\nOnly valid when query, filter and search are omitted.\n"
       ),
     /**
      * Gaps range start, valid only when query is provided
