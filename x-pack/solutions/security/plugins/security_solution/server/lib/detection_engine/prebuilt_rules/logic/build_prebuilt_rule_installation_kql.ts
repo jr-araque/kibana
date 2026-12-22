@@ -6,7 +6,7 @@
  */
 
 import type {
-  GranularRulesFilter,
+  KqlRulesFilter,
   GranularRulesSearch,
 } from '../../../../../common/api/detection_engine/rule_management/granular_rules/granular_rules_contract.gen';
 import { fullyEscapeKQLStringParam, prepareKQLStringParam } from '../../../../../common/utils/kql';
@@ -29,7 +29,7 @@ export const buildPrebuiltRuleInstallationKql = ({
   filter,
   search,
 }: {
-  filter: GranularRulesFilter | undefined;
+  filter: KqlRulesFilter | undefined;
   search: GranularRulesSearch | undefined;
 }): string | undefined => {
   const parts: string[] = [];

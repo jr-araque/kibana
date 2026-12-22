@@ -31,12 +31,12 @@ components:
     GranularRulesFilterMode:
       type: string
       description: |
-        How `GranularRulesFilter.term` is interpreted. Defaults to KQL.
+        How `KqlRulesFilter.term` is interpreted. Defaults to KQL.
       enum:
         - KQL
       default: KQL
 
-    GranularRulesFilter:
+    KqlRulesFilter:
       type: object
       additionalProperties: false
       required:
@@ -49,6 +49,117 @@ components:
           maxLength: 10000
         mode:
           $ref: '#/components/schemas/GranularRulesFilterMode'
+
+    NamedRulesFilter:
+      type: object
+      additionalProperties: false
+      required: [mode, filters]
+      properties:
+        mode:
+          type: string
+          enum: [filters]
+        filters:
+          type: object
+          additionalProperties: false
+          properties:
+            state:
+              type: object
+              additionalProperties: false
+              description: Match rules by state. A rule has one state, so included states combine with OR.
+              properties:
+                include:
+                  type: array
+                  minItems: 1
+                  maxItems: 2
+                  items:
+                    $ref: '#/components/schemas/RuleStateOption'
+                exclude:
+                  type: array
+                  minItems: 1
+                  maxItems: 2
+                  items:
+                    $ref: '#/components/schemas/RuleStateOption'
+            rule_source:
+              type: object
+              additionalProperties: false
+              description: Match Elastic (prebuilt) or custom rules. Included sources combine with OR.
+              properties:
+                include:
+                  type: array
+                  minItems: 1
+                  maxItems: 2
+                  items:
+                    $ref: '#/components/schemas/RuleSourceOption'
+                exclude:
+                  type: array
+                  minItems: 1
+                  maxItems: 2
+                  items:
+                    $ref: '#/components/schemas/RuleSourceOption'
+            last_execution_status:
+              type: object
+              additionalProperties: false
+              description: |
+                Match rules by the outcome of their last execution. Included statuses combine with OR.
+                `warning` is shown as "Partial failure" in the UI. Rules that never ran have no status.
+              properties:
+                include:
+                  type: array
+                  minItems: 1
+                  maxItems: 3
+                  items:
+                    $ref: '#/components/schemas/RuleLastExecutionStatusOption'
+                exclude:
+                  type: array
+                  minItems: 1
+                  maxItems: 3
+                  items:
+                    $ref: '#/components/schemas/RuleLastExecutionStatusOption'
+            tags:
+              type: object
+              additionalProperties: false
+              description: Match literal tags. Excluding any listed tag vetoes a match.
+              properties:
+                include:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: string
+                    minLength: 1
+                    maxLength: 256
+                exclude:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: string
+                    minLength: 1
+                    maxLength: 256
+                match:
+                  type: string
+                  enum: [all, any]
+                  default: all
+                  description: Require all or any included tags. Does not affect exclusions.
+
+    RuleStateOption:
+      type: string
+      enum: [enabled, disabled]
+
+    RuleSourceOption:
+      type: string
+      enum: [elastic, custom]
+
+    RuleLastExecutionStatusOption:
+      type: string
+      enum: [succeeded, warning, failed]
+
+    GranularRulesFilter:
+      description: |
+        Which rules to select. `mode: KQL` takes a KQL expression in `term`. `mode: filters` takes named filters.
+      oneOf:
+        - $ref: '#/components/schemas/KqlRulesFilter'
+        - $ref: '#/components/schemas/NamedRulesFilter'
 
     GranularRulesFacetCategory:
       type: string

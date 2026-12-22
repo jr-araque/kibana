@@ -38,7 +38,7 @@ export const GranularRulesSearch = lazySchema(() =>
 export type GranularRulesSearch = z.infer<typeof GranularRulesSearch>;
 
 /**
-  * How `GranularRulesFilter.term` is interpreted. Defaults to KQL.
+  * How `KqlRulesFilter.term` is interpreted. Defaults to KQL.
 
   */
 export const GranularRulesFilterMode = lazySchema(() => z.literal('KQL').default('KQL'));
@@ -48,7 +48,7 @@ export type GranularRulesFilterMode = z.infer<typeof GranularRulesFilterMode>;
   * String filter expression interpreted according to `mode`.
 
   */
-export const GranularRulesFilter = lazySchema(() =>
+export const KqlRulesFilter = lazySchema(() =>
   z
     .object({
       term: z.string().max(10000),
@@ -56,6 +56,103 @@ export const GranularRulesFilter = lazySchema(() =>
     })
     .strict()
 );
+export type KqlRulesFilter = z.infer<typeof KqlRulesFilter>;
+
+export const RuleStateOption = lazySchema(() => z.enum(['enabled', 'disabled']));
+export type RuleStateOption = z.infer<typeof RuleStateOption>;
+export type RuleStateOptionEnum = typeof RuleStateOption.enum;
+export const RuleStateOptionEnum = RuleStateOption.enum;
+
+export const RuleSourceOption = lazySchema(() => z.enum(['elastic', 'custom']));
+export type RuleSourceOption = z.infer<typeof RuleSourceOption>;
+export type RuleSourceOptionEnum = typeof RuleSourceOption.enum;
+export const RuleSourceOptionEnum = RuleSourceOption.enum;
+
+export const RuleLastExecutionStatusOption = lazySchema(() =>
+  z.enum(['succeeded', 'warning', 'failed'])
+);
+export type RuleLastExecutionStatusOption = z.infer<typeof RuleLastExecutionStatusOption>;
+export type RuleLastExecutionStatusOptionEnum = typeof RuleLastExecutionStatusOption.enum;
+export const RuleLastExecutionStatusOptionEnum = RuleLastExecutionStatusOption.enum;
+
+export const NamedRulesFilter = lazySchema(() =>
+  z
+    .object({
+      mode: z.literal('filters'),
+      filters: z
+        .object({
+          /**
+           * Match rules by state. A rule has one state, so included states combine with OR.
+           */
+          state: z
+            .object({
+              include: z.array(RuleStateOption).min(1).max(2).optional(),
+              exclude: z.array(RuleStateOption).min(1).max(2).optional(),
+            })
+            .strict()
+            .optional()
+            .describe(
+              'Match rules by state. A rule has one state, so included states combine with OR.'
+            ),
+          /**
+           * Match Elastic (prebuilt) or custom rules. Included sources combine with OR.
+           */
+          rule_source: z
+            .object({
+              include: z.array(RuleSourceOption).min(1).max(2).optional(),
+              exclude: z.array(RuleSourceOption).min(1).max(2).optional(),
+            })
+            .strict()
+            .optional()
+            .describe(
+              'Match Elastic (prebuilt) or custom rules. Included sources combine with OR.'
+            ),
+          /**
+      * Match rules by the outcome of their last execution. Included statuses combine with OR.
+`warning` is shown as "Partial failure" in the UI. Rules that never ran have no status.
+
+      */
+          last_execution_status: z
+            .object({
+              include: z.array(RuleLastExecutionStatusOption).min(1).max(3).optional(),
+              exclude: z.array(RuleLastExecutionStatusOption).min(1).max(3).optional(),
+            })
+            .strict()
+            .optional()
+            .describe(
+              'Match rules by the outcome of their last execution. Included statuses combine with OR.\n`warning` is shown as "Partial failure" in the UI. Rules that never ran have no status.\n'
+            ),
+          /**
+           * Match literal tags. Excluding any listed tag vetoes a match.
+           */
+          tags: z
+            .object({
+              include: z.array(z.string().min(1).max(256)).min(1).max(50).optional(),
+              exclude: z.array(z.string().min(1).max(256)).min(1).max(50).optional(),
+              /**
+               * Require all or any included tags. Does not affect exclusions.
+               */
+              match: z
+                .enum(['all', 'any'])
+                .optional()
+                .default('all')
+                .describe('Require all or any included tags. Does not affect exclusions.'),
+            })
+            .strict()
+            .optional()
+            .describe('Match literal tags. Excluding any listed tag vetoes a match.'),
+        })
+        .strict(),
+    })
+    .strict()
+);
+export type NamedRulesFilter = z.infer<typeof NamedRulesFilter>;
+
+/**
+  * Which rules to select. `mode: KQL` takes a KQL expression in `term`. `mode: filters` takes named filters.
+
+  */
+export const GranularRulesFilter = lazySchema(() => z.union([KqlRulesFilter, NamedRulesFilter]));
 export type GranularRulesFilter = z.infer<typeof GranularRulesFilter>;
 
 export const GranularRulesFacetCategory = lazySchema(() =>

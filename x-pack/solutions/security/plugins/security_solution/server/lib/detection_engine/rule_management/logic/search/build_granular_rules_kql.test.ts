@@ -5,6 +5,8 @@
  * 2.0.
  */
 
+import { fromKueryExpression } from '@kbn/es-query';
+import { GranularRulesFilter } from '../../../../../../common/api/detection_engine/rule_management';
 import { convertRuleSearchTermToKQL } from '../../../../../../common/detection_engine/rule_management/rule_filtering';
 import { buildGranularRulesKql } from './build_granular_rules_kql';
 
@@ -44,6 +46,90 @@ describe('buildGranularRulesKql', () => {
       search: { term: 'sql', mode: 'legacy' },
     });
     expect(kql).toBe(`(alert.attributes.enabled: true) AND (${convertRuleSearchTermToKQL('sql')})`);
+  });
+
+  it('requires all included tags by default and treats punctuation as literal', () => {
+    const tag = 'Endpoint: "Windows"*';
+    const kql = buildGranularRulesKql({
+      filter: GranularRulesFilter.parse({
+        mode: 'filters',
+        filters: { tags: { include: [tag, 'Network'] } },
+      }),
+      search: undefined,
+    });
+
+    expect(fromKueryExpression(kql ?? '')).toMatchObject({
+      function: 'and',
+      arguments: [
+        {
+          function: 'is',
+          arguments: [
+            { value: 'alert.attributes.tags' },
+            { type: 'literal', value: tag, isQuoted: true },
+          ],
+        },
+        {
+          function: 'is',
+          arguments: [{ value: 'alert.attributes.tags' }, { type: 'literal', value: 'Network' }],
+        },
+      ],
+    });
+  });
+
+  it('excludes literal tags, including quotes and backslashes', () => {
+    expect(
+      buildGranularRulesKql({
+        filter: GranularRulesFilter.parse({
+          mode: 'filters',
+          filters: { tags: { exclude: ['a"b', 'c\\d'] } },
+        }),
+        search: undefined,
+      })
+    ).toBe('NOT alert.attributes.tags: ("a\\"b" OR "c\\\\d")');
+  });
+
+  it.each([
+    [{ include: ['enabled'] }, 'alert.attributes.enabled: (true)'],
+    [{ include: ['disabled'] }, 'alert.attributes.enabled: (false)'],
+    [{ include: ['enabled', 'disabled'] }, 'alert.attributes.enabled: (true OR false)'],
+    [{ exclude: ['disabled'] }, 'NOT alert.attributes.enabled: (false)'],
+    [{}, undefined],
+  ])('translates state %j', (state, expected) => {
+    expect(
+      buildGranularRulesKql({
+        filter: GranularRulesFilter.parse({ mode: 'filters', filters: { state } }),
+        search: undefined,
+      })
+    ).toBe(expected);
+  });
+
+  it.each([
+    [{ rule_source: { include: ['elastic'] } }, 'alert.attributes.params.immutable: (true)'],
+    [{ rule_source: { exclude: ['elastic'] } }, 'NOT alert.attributes.params.immutable: (true)'],
+    [
+      { last_execution_status: { include: ['failed', 'warning'] } },
+      'alert.attributes.lastRun.outcome: ("failed" OR "warning")',
+    ],
+    [
+      { state: { include: ['enabled'] }, rule_source: { include: ['custom'] } },
+      'alert.attributes.enabled: (true) AND alert.attributes.params.immutable: (false)',
+    ],
+  ])('translates option filters %j', (filters, expected) => {
+    expect(
+      buildGranularRulesKql({
+        filter: GranularRulesFilter.parse({ mode: 'filters', filters }),
+        search: undefined,
+      })
+    ).toBe(expected);
+  });
+
+  it('rejects match on state because a rule has one state', () => {
+    expect(
+      GranularRulesFilter.safeParse({
+        mode: 'filters',
+        filters: { state: { include: ['enabled'], match: 'all' } },
+      }).success
+    ).toBe(false);
   });
 
   it('uses legacy search when mode is omitted', () => {

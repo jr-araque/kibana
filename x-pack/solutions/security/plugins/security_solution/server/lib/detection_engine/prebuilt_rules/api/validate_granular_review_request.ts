@@ -5,7 +5,7 @@
  * 2.0.
  */
 
-import type { GranularRulesFilter } from '../../../../../common/api/detection_engine/rule_management/granular_rules/granular_rules_contract.gen';
+import type { KqlRulesFilter } from '../../../../../common/api/detection_engine/rule_management/granular_rules/granular_rules_contract.gen';
 import {
   MAX_SEARCH_RULES_SEARCH_TERM_LENGTH,
   validateAggregationsCountsUnique,
@@ -13,7 +13,7 @@ import {
 } from '../../rule_management/api/rules/search_rules/request_schema_validation';
 
 interface GranularReviewRequestBody {
-  filter?: GranularRulesFilter;
+  filter?: KqlRulesFilter;
   search?: { term: string; mode?: string };
   aggregations?: { counts?: string[] };
 }

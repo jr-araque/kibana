@@ -12,7 +12,7 @@ import type {
   PrebuiltRuleAssetsSortItem,
 } from '../../../../../common/api/detection_engine/prebuilt_rules/review_rule_installation/review_rule_installation_route.gen';
 import type {
-  GranularRulesFilter,
+  KqlRulesFilter,
   GranularRulesSearch,
 } from '../../../../../common/api/detection_engine/rule_management/granular_rules/granular_rules_contract.gen';
 import { prepareKQLStringParam } from '../../../../../common/utils/kql';
@@ -80,7 +80,7 @@ const buildTagsClause = (tags: string[]): string => {
  */
 export const buildInstallReviewKqlFilter = (
   filterOptions: AddPrebuiltRulesTableFilterOptions | undefined
-): GranularRulesFilter | undefined => {
+): KqlRulesFilter | undefined => {
   if (!filterOptions) {
     return undefined;
   }

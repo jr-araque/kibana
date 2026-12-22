@@ -14,7 +14,7 @@ import type {
 } from '../../../../../../common/api/detection_engine/prebuilt_rules';
 import type {
   FindRulesSortField,
-  GranularRulesFilter,
+  KqlRulesFilter,
   GranularRulesSearch,
   SearchRulesAggregations,
 } from '../../../../../../common/api/detection_engine/rule_management';
@@ -133,7 +133,7 @@ interface CalculateUpgradeableRulesDiffArgs {
   perPage: number;
   sortField: FindRulesSortField | undefined;
   sortOrder: SortOrder | undefined;
-  filter: GranularRulesFilter | undefined;
+  filter: KqlRulesFilter | undefined;
   search: GranularRulesSearch | undefined;
   aggregations: SearchRulesAggregations | undefined;
 }

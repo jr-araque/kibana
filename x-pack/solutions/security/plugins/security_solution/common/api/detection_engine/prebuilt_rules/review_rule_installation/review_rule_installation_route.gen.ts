@@ -17,7 +17,7 @@
 import { z, lazySchema } from '@kbn/zod/v4';
 
 import {
-  GranularRulesFilter,
+  KqlRulesFilter,
   GranularRulesSearch,
   FacetCounts,
 } from '../../rule_management/granular_rules/granular_rules_contract.gen';
@@ -166,7 +166,7 @@ export const ReviewRuleInstallationRequestBody = lazySchema(() =>
       /**
        * Filter applied to prebuilt rule assets.
        */
-      filter: GranularRulesFilter.optional().describe('Filter applied to prebuilt rule assets.'),
+      filter: KqlRulesFilter.optional().describe('Filter applied to prebuilt rule assets.'),
       /**
        * Free-text search.
        */

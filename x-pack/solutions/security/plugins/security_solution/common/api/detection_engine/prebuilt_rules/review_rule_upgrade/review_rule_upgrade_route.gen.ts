@@ -17,7 +17,7 @@
 import { z, lazySchema } from '@kbn/zod/v4';
 
 import {
-  GranularRulesFilter,
+  KqlRulesFilter,
   GranularRulesSearch,
   SearchRulesAggregations,
   FacetCounts,
@@ -214,7 +214,7 @@ export const ReviewRuleUpgradeRequestBody = lazySchema(() =>
       /**
        * String filter expression interpreted according to `mode`.
        */
-      filter: GranularRulesFilter.optional().describe(
+      filter: KqlRulesFilter.optional().describe(
         'String filter expression interpreted according to `mode`.'
       ),
       /**

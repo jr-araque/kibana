@@ -33,7 +33,7 @@ paths:
                   description: Rules per page.
                 filter:
                   description: Filter applied to prebuilt rule assets.
-                  $ref: '../../rule_management/granular_rules/granular_rules_contract.schema.yaml#/components/schemas/GranularRulesFilter'
+                  $ref: '../../rule_management/granular_rules/granular_rules_contract.schema.yaml#/components/schemas/KqlRulesFilter'
                 search:
                   description: Free-text search.
                   $ref: '../../rule_management/granular_rules/granular_rules_contract.schema.yaml#/components/schemas/GranularRulesSearch'
