@@ -12,8 +12,12 @@ import { RULES_FACET_CATEGORY_TO_ATTRIBUTE } from '../../../../../../common/api/
 import type {
   FacetCounts,
   GranularRulesFacetCategory,
+  GranularRulesFilter,
+  GranularRulesSearch,
+  NamedRulesFilter,
 } from '../../../../../../common/api/detection_engine/rule_management/granular_rules/granular_rules_contract.gen';
 import { findRules } from './find_rules';
+import { buildGranularRulesKql } from './build_granular_rules_kql';
 
 const DEFAULT_AGGREGATION_MAX_SIZE = 200;
 
@@ -59,9 +63,12 @@ export const buildAggregations = ({
 };
 
 export const expandRawAggregationResult = (
-  raw: Record<string, unknown>,
+  raw: Record<string, unknown> | undefined,
   categories: readonly string[]
-): FacetCounts => {
+): FacetCounts | undefined => {
+  if (!raw) {
+    return undefined;
+  }
   const counts: FacetCounts = {};
   for (const category of categories) {
     const aggResult = raw[`facet_${category}`] as TermsAggBuckets | undefined;
@@ -119,7 +126,7 @@ export const fetchGranularFacetCountsChunked = async ({
         categories
       );
       for (const category of categories) {
-        const bucket = partial[category] ?? {};
+        const bucket = partial?.[category] ?? {};
         const accum = merged[category] ?? {};
         for (const [key, count] of Object.entries(bucket)) {
           accum[key] = (accum[key] ?? 0) + count;
@@ -130,4 +137,83 @@ export const fetchGranularFacetCountsChunked = async ({
   }
 
   return merged;
+};
+
+type NamedFilterKey = keyof NamedRulesFilter['filters'];
+
+/** The named filter each count category ignores, so its counts cover the category's other options. */
+const COUNT_CATEGORY_FILTER: Partial<Record<GranularRulesFacetCategory, NamedFilterKey>> = {
+  tags: 'tags',
+  enabled: 'state',
+  lastRunOutcome: 'last_execution_status',
+};
+
+interface OwnSelectionCount {
+  category: GranularRulesFacetCategory;
+  key: NamedFilterKey;
+}
+
+/**
+ * Splits requested count categories. `listing` categories count over the listing query.
+ * `ownSelection` categories have a selection in the named filter and need a query without it.
+ */
+export const splitCountCategories = (
+  categories: GranularRulesFacetCategory[],
+  filter: GranularRulesFilter | undefined
+): { listing: GranularRulesFacetCategory[]; ownSelection: OwnSelectionCount[] } => {
+  const listing: GranularRulesFacetCategory[] = [];
+  const ownSelection: OwnSelectionCount[] = [];
+  for (const category of categories) {
+    const key = COUNT_CATEGORY_FILTER[category];
+    const selection = key && filter?.mode === 'filters' ? filter.filters[key] : undefined;
+    if (key && (selection?.include?.length || selection?.exclude?.length)) {
+      ownSelection.push({ category, key });
+    } else {
+      listing.push(category);
+    }
+  }
+  return { listing, ownSelection };
+};
+
+/**
+ * Counts each selected category over the rules that match every other filter and the search.
+ */
+export const fetchOwnSelectionCounts = async ({
+  rulesClient,
+  filter,
+  search,
+  ruleIds,
+  ownSelection,
+}: {
+  rulesClient: RulesClient;
+  filter: GranularRulesFilter | undefined;
+  search: GranularRulesSearch | undefined;
+  ruleIds: string[] | undefined;
+  ownSelection: OwnSelectionCount[];
+}): Promise<FacetCounts | undefined> => {
+  if (filter?.mode !== 'filters' || ownSelection.length === 0) {
+    return undefined;
+  }
+  // shortcut: one aggregation-only query per selected category. Saved object aggregations only
+  // accept a single term in a `filter` aggregation, so one request cannot drop each category's
+  // own selection. Merge into one query if Core allows bool filters in aggregations.
+  const counts = await Promise.all(
+    ownSelection.map(async ({ category, key }) => {
+      const result = await findRules({
+        rulesClient,
+        page: 1,
+        perPage: 0,
+        sortField: undefined,
+        sortOrder: undefined,
+        filter: buildGranularRulesKql({
+          filter: { ...filter, filters: { ...filter.filters, [key]: undefined } },
+          search,
+        }),
+        ruleIds,
+        aggregations: buildAggregations({ categories: [category] }),
+      });
+      return expandRawAggregationResult(result.aggregations, [category]);
+    })
+  );
+  return Object.assign({}, ...counts);
 };

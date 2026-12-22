@@ -208,6 +208,83 @@ describe('search rules route', () => {
     });
   });
 
+  it('counts tags without their own filter while retaining enabled on results and counts', async () => {
+    clients.rulesClient.find
+      .mockResolvedValueOnce(getFindResultWithSingleHit())
+      .mockResolvedValueOnce({
+        ...getFindResultWithSingleHit(),
+        aggregations: { facet_tags: { buckets: [{ key: 'other', doc_count: 2 }] } },
+      });
+    const request = requestMock.create({
+      method: 'post',
+      path: RULE_MANAGEMENT_RULES_URL_SEARCH,
+      body: {
+        per_page: 1,
+        filter: {
+          mode: 'filters',
+          filters: {
+            state: { include: ['disabled'] },
+            tags: { include: ['one', 'two'], exclude: ['old'], match: 'any' },
+          },
+        },
+        aggregations: { counts: ['tags'] },
+      },
+    });
+
+    const response = await server.inject(request, requestContextMock.convertContext(context));
+
+    expect(response.status).toBe(200);
+    expect(response.body.counts).toEqual({ tags: { other: 2 } });
+    const [results, counts] = clients.rulesClient.find.mock.calls;
+    expect(results[0]?.options?.filter).toContain('alert.attributes.tags: ("one" OR "two")');
+    expect(results[0]?.options?.filter).toContain('NOT alert.attributes.tags: ("old")');
+    expect(counts[0]?.options?.filter).toContain('alert.attributes.enabled: (false)');
+    expect(counts[0]?.options?.filter).not.toContain('alert.attributes.tags');
+  });
+
+  it('counts enabled and tags each without their own selection', async () => {
+    clients.rulesClient.find.mockResolvedValue(getFindResultWithSingleHit());
+    const request = requestMock.create({
+      method: 'post',
+      path: RULE_MANAGEMENT_RULES_URL_SEARCH,
+      body: {
+        per_page: 1,
+        filter: {
+          mode: 'filters',
+          filters: { state: { include: ['enabled'] }, tags: { include: ['one'] } },
+        },
+        aggregations: { counts: ['tags', 'enabled'] },
+      },
+    });
+
+    const response = await server.inject(request, requestContextMock.convertContext(context));
+
+    expect(response.status).toBe(200);
+    const filters = clients.rulesClient.find.mock.calls.map(([args]) => args?.options?.filter);
+    expect(filters).toHaveLength(3);
+    const tagsCount = filters.find((f) => !String(f).includes('alert.attributes.tags'));
+    const enabledCount = filters.find((f) => !String(f).includes('alert.attributes.enabled'));
+    expect(tagsCount).toContain('alert.attributes.enabled: (true)');
+    expect(enabledCount).toContain('alert.attributes.tags: ("one")');
+  });
+
+  it.each([
+    { filter: { mode: 'filters', filters: {} } },
+    { filter: { mode: 'filters', filters: { tags: { match: 'any' } } } },
+    { filter: { mode: 'filters', filters: { rule_source: {} } } },
+  ])('rejects named filter request %j before searching', async (body) => {
+    const request = requestMock.create({
+      method: 'post',
+      path: RULE_MANAGEMENT_RULES_URL_SEARCH,
+      body: { per_page: 1, ...body },
+    });
+
+    const response = await server.inject(request, requestContextMock.convertContext(context));
+
+    expect(response.status).toBe(400);
+    expect(clients.rulesClient.find).not.toHaveBeenCalled();
+  });
+
   describe('facet aggregations', () => {
     it('returns counts from rulesClient.find and maps friendly facet keys to ES fields', async () => {
       clients.rulesClient.find.mockResolvedValue({
@@ -319,6 +396,29 @@ describe('search rules route', () => {
           }),
         })
       );
+    });
+
+    it('limits counts that ignore their own selection to rules with gaps', async () => {
+      mockGetGapFilteredRuleIds.mockResolvedValue({ ruleIds: ['id-1'], truncated: false });
+
+      const request = requestMock.create({
+        method: 'post',
+        path: RULE_MANAGEMENT_RULES_URL_SEARCH,
+        body: {
+          ...gapBody,
+          filter: { mode: 'filters', filters: { tags: { include: ['one'] } } },
+          aggregations: { counts: ['tags'] },
+        },
+      });
+
+      const response = await server.inject(request, requestContextMock.convertContext(context));
+
+      expect(response.status).toEqual(200);
+      const filters = clients.rulesClient.find.mock.calls.map(([args]) => args?.options?.filter);
+      expect(filters).toHaveLength(2);
+      for (const filter of filters) {
+        expect(filter).toEqual(expect.stringContaining('id-1'));
+      }
     });
 
     it('passes gap_auto_fill_scheduler_id to getGapFilteredRuleIds', async () => {

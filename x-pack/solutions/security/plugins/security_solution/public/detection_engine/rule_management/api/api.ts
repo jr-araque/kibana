@@ -240,6 +240,26 @@ export const fetchRules = async ({
   });
 };
 
+/** Omits a KQL filter with a blank term. Named filters are always sent. */
+const buildFilterParam = (filter: FetchSearchRulesProps['filter']) =>
+  filter != null && (filter.mode === 'filters' || filter.term.trim() !== '') ? { filter } : {};
+
+/** Omits empty gap parameters. */
+const buildGapParams = ({
+  gap_fill_statuses,
+  gaps_range_start,
+  gaps_range_end,
+  gap_auto_fill_scheduler_id,
+}: Pick<
+  FetchSearchRulesProps,
+  'gap_fill_statuses' | 'gaps_range_start' | 'gaps_range_end' | 'gap_auto_fill_scheduler_id'
+>) => ({
+  ...(gap_fill_statuses?.length ? { gap_fill_statuses } : {}),
+  ...(gaps_range_start ? { gaps_range_start } : {}),
+  ...(gaps_range_end ? { gaps_range_end } : {}),
+  ...(gap_auto_fill_scheduler_id ? { gap_auto_fill_scheduler_id } : {}),
+});
+
 /**
  * Fetches all rules from the Detection Engine API with the option to include aggregations
  * and deep pagination via `search_after`.
@@ -269,10 +289,7 @@ export const fetchSearchRules = async ({
   signal,
   aggregations,
   search_after,
-  gap_fill_statuses,
-  gaps_range_start,
-  gaps_range_end,
-  gap_auto_fill_scheduler_id,
+  ...gapParams
 }: FetchSearchRulesProps): Promise<FetchSearchRulesResponse> => {
   const body = {
     page: pagination.page,
@@ -280,14 +297,11 @@ export const fetchSearchRules = async ({
     sort_field,
     sort_order,
     fields,
-    ...(filter != null && filter.term.trim() !== '' ? { filter } : {}),
+    ...buildFilterParam(filter),
     search,
     aggregations,
     search_after,
-    ...(gap_fill_statuses?.length ? { gap_fill_statuses } : {}),
-    ...(gaps_range_start ? { gaps_range_start } : {}),
-    ...(gaps_range_end ? { gaps_range_end } : {}),
-    ...(gap_auto_fill_scheduler_id ? { gap_auto_fill_scheduler_id } : {}),
+    ...buildGapParams(gapParams),
   };
 
   return KibanaServices.get().http.fetch<FetchSearchRulesResponse>(

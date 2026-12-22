@@ -64,10 +64,10 @@ export const SearchRulesRequestBody = lazySchema(() =>
           'Restrict the response to only include the specified fields and necessary metadata.'
         ),
       /**
-       * Structured KQL filter applied to detection rules (alert saved objects).
+       * Filter applied to detection rules. Accepts a KQL expression or named filters.
        */
       filter: GranularRulesFilter.optional().describe(
-        'Structured KQL filter applied to detection rules (alert saved objects).'
+        'Filter applied to detection rules. Accepts a KQL expression or named filters.'
       ),
       aggregations: SearchRulesAggregations.optional(),
       search: GranularRulesSearch.optional(),

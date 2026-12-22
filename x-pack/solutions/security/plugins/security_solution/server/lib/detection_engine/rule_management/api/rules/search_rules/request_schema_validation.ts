@@ -8,7 +8,7 @@
 import { fromKueryExpression } from '@kbn/es-query';
 import type { FindRulesRequestQueryInput } from '../../../../../../../common/api/detection_engine/rule_management/find_rules/find_rules_route.gen';
 import { validateFindRulesRequestQuery } from '../../../../../../../common/api/detection_engine/rule_management/find_rules/request_schema_validation';
-import type { GranularRulesFilter } from '../../../../../../../common/api/detection_engine/rule_management/granular_rules/granular_rules_contract.gen';
+import type { KqlRulesFilter } from '../../../../../../../common/api/detection_engine/rule_management/granular_rules/granular_rules_contract.gen';
 import type { SearchRulesRequestBodyInput } from '../../../../../../../common/api/detection_engine/rule_management/search_rules/search_rules_route.gen';
 import { VALID_SEARCH_FIELDS } from '../../../logic/search/search_rules_field_translation';
 
@@ -32,7 +32,7 @@ const validateKqlFilterTerm = (term: string | undefined): string[] => {
   }
 };
 
-export const validateSearchRulesFilter = (filter: GranularRulesFilter | undefined): string[] => {
+export const validateSearchRulesFilter = (filter: KqlRulesFilter | undefined): string[] => {
   if (filter == null) {
     return [];
   }
@@ -41,6 +41,19 @@ export const validateSearchRulesFilter = (filter: GranularRulesFilter | undefine
     return [`unsupported filter.mode "${mode}"`];
   }
   return validateKqlFilterTerm(filter.term);
+};
+
+/** Validates either filter mode. Zod cannot express that a named filter needs at least one condition. */
+export const validateGranularRulesFilter = (
+  filter: SearchRulesRequestBodyInput['filter']
+): string[] => {
+  if (filter?.mode !== 'filters') {
+    return validateSearchRulesFilter(filter);
+  }
+  const hasCondition = Object.values(filter.filters).some(
+    (selection) => selection?.include?.length || selection?.exclude?.length
+  );
+  return hasCondition ? [] : ['filter must contain at least one rule condition'];
 };
 
 export const validateSearchAfterRequiresSort = (body: SearchRulesRequestBodyInput): string[] => {
@@ -85,7 +98,7 @@ export const validateSearchRulesRequestBody = (body: SearchRulesRequestBodyInput
     errors.push(`search.term exceeds maximum length of ${MAX_SEARCH_RULES_SEARCH_TERM_LENGTH}`);
   }
 
-  errors.push(...validateSearchRulesFilter(body.filter));
+  errors.push(...validateGranularRulesFilter(body.filter));
   errors.push(...validateSearchAfterRequiresSort(body));
   errors.push(...validateAggregationsCountsUnique(body.aggregations));
   errors.push(...validateSearchRulesFields(body.fields));

@@ -23,6 +23,8 @@ import { buildGranularRulesKql } from '../../../logic/search/build_granular_rule
 import {
   buildAggregations,
   expandRawAggregationResult,
+  fetchOwnSelectionCounts,
+  splitCountCategories,
 } from '../../../logic/search/granular_facet_aggregations';
 import { buildSiemResponse } from '../../../../routes/utils';
 import { resolveGapPreFilter, transformFindAlerts } from '../../../utils/utils';
@@ -130,31 +132,34 @@ export const searchRulesRoute = (router: SecuritySolutionPluginRouter, _logger: 
             warnings.push(...gapPreFilter.warnings);
           }
 
-          const categoryCounts = aggregations?.counts ?? [];
+          const ruleIds = hasGapFilters ? ruleIdsWithGaps : undefined;
+          const { listing, ownSelection } = splitCountCategories(
+            aggregations?.counts ?? [],
+            filter
+          );
 
-          const aggs =
-            categoryCounts.length > 0
-              ? buildAggregations({ categories: categoryCounts })
+          const [rules, ownSelectionCounts] = await Promise.all([
+            findRules({
+              rulesClient,
+              perPage,
+              page: shouldUseSearchAfter ? undefined : page,
+              sortField,
+              sortOrder,
+              filter: combinedKql,
+              fields: translateSearchFieldsToSoFields(fields),
+              searchAfter: shouldUseSearchAfter ? searchAfterParam : undefined,
+              aggregations:
+                listing.length > 0 ? buildAggregations({ categories: listing }) : undefined,
+              ruleIds,
+            }),
+            fetchOwnSelectionCounts({ rulesClient, filter, search, ruleIds, ownSelection }),
+          ]);
+
+          const listingCounts = expandRawAggregationResult(rules.aggregations, listing);
+          const counts =
+            listingCounts || ownSelectionCounts
+              ? { ...listingCounts, ...ownSelectionCounts }
               : undefined;
-
-          const effectiveFields = translateSearchFieldsToSoFields(fields);
-
-          const rules = await findRules({
-            rulesClient,
-            perPage,
-            page: shouldUseSearchAfter ? undefined : page,
-            sortField,
-            sortOrder,
-            filter: combinedKql,
-            fields: effectiveFields,
-            searchAfter: shouldUseSearchAfter ? searchAfterParam : undefined,
-            aggregations: aggs,
-            ruleIds: hasGapFilters ? ruleIdsWithGaps : undefined,
-          });
-
-          const counts = rules.aggregations
-            ? expandRawAggregationResult(rules.aggregations, categoryCounts)
-            : undefined;
 
           const transformedRules = transformFindAlerts(
             rules,
