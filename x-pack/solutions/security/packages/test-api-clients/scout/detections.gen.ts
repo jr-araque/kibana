@@ -725,7 +725,10 @@ The difference between the `id` and `rule_id` is that the `id` is a unique rule 
     });
   },
   /**
-      * Apply a bulk action, such as bulk edit, duplicate, or delete, to multiple detection rules. The bulk action is applied to all rules that match the query or to the rules listed by their IDs.
+      * Apply a bulk action, such as bulk edit, duplicate, or delete, to multiple detection rules. The bulk action is applied to all rules that match the selection or to the rules listed by their IDs.
+
+Select rules with one of: a KQL string in `query`, a named `filter` with an optional free-text `search` (rules must match both), or rule `ids`. `query` cannot be combined with `filter` or `search`.
+The `filter` and `search` fields require Kibana 9.7.0 or later. Earlier versions ignore them, and a request without `query` or `ids` then applies the action to all rules.
 
 The edit action allows you to add, delete, or set tags, index patterns, investigation fields, rule actions and schedules for multiple rules at once. 
 The edit action is idempotent, meaning that if you add a tag to a rule that already has that tag, no changes are made. The same is true for other edit actions, for example removing an index pattern that is not specified in a rule will not result in any changes. The only exception is the `add_rule_actions` and `set_rule_actions` action, which is non-idempotent. This means that if you add or set a rule action to a rule that already has that action, a new action is created with a new unique ID.

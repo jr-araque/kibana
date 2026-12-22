@@ -2604,7 +2604,16 @@ paths:
       description: >
         Apply a bulk action, such as bulk edit, duplicate, or delete, to
         multiple detection rules. The bulk action is applied to all rules that
-        match the query or to the rules listed by their IDs.
+        match the selection or to the rules listed by their IDs.
+
+
+        Select rules with one of: a KQL string in `query`, a named `filter` with
+        an optional free-text `search` (rules must match both), or rule `ids`.
+        `query` cannot be combined with `filter` or `search`.
+
+        The `filter` and `search` fields require Kibana 9.7.0 or later. Earlier
+        versions ignore them, and a request without `query` or `ids` then
+        applies the action to all rules.
 
 
         The edit action allows you to add, delete, or set tags, index patterns,
@@ -6050,6 +6059,10 @@ components:
           enum:
             - delete
           type: string
+        filter:
+          $ref: '#/components/schemas/NamedRulesFilter'
+          description: Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+          x-state: Added in 9.7.0
         gap_auto_fill_scheduler_id:
           description: Gap auto fill scheduler ID used to determine gap fill status for
             rules
@@ -6071,7 +6084,7 @@ components:
             Array of rule `id`s to which a bulk action will be applied. Do not
             use rule's `rule_id` here.
 
-            Only valid when query property is undefined.
+            Only valid when query, filter and search are omitted.
           items:
             type: string
           minItems: 1
@@ -6079,6 +6092,11 @@ components:
         query:
           description: Query to filter rules.
           type: string
+        search:
+          $ref: '#/components/schemas/GranularRulesSearch'
+          description: Free-text search for the rules to act on, interpreted like the
+            rules table search. Requires Kibana 9.7.0 or later.
+          x-state: Added in 9.7.0
       required:
         - action
     BulkDeleteSkipReason:
@@ -6092,6 +6110,10 @@ components:
           enum:
             - disable
           type: string
+        filter:
+          $ref: '#/components/schemas/NamedRulesFilter'
+          description: Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+          x-state: Added in 9.7.0
         gap_auto_fill_scheduler_id:
           description: Gap auto fill scheduler ID used to determine gap fill status for
             rules
@@ -6113,7 +6135,7 @@ components:
             Array of rule `id`s to which a bulk action will be applied. Do not
             use rule's `rule_id` here.
 
-            Only valid when query property is undefined.
+            Only valid when query, filter and search are omitted.
           items:
             type: string
           minItems: 1
@@ -6121,6 +6143,11 @@ components:
         query:
           description: Query to filter rules.
           type: string
+        search:
+          $ref: '#/components/schemas/GranularRulesSearch'
+          description: Free-text search for the rules to act on, interpreted like the
+            rules table search. Requires Kibana 9.7.0 or later.
+          x-state: Added in 9.7.0
       required:
         - action
     BulkDuplicateRules:
@@ -6143,6 +6170,10 @@ components:
           required:
             - include_exceptions
             - include_expired_exceptions
+        filter:
+          $ref: '#/components/schemas/NamedRulesFilter'
+          description: Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+          x-state: Added in 9.7.0
         gap_auto_fill_scheduler_id:
           description: Gap auto fill scheduler ID used to determine gap fill status for
             rules
@@ -6164,7 +6195,7 @@ components:
             Array of rule `id`s to which a bulk action will be applied. Do not
             use rule's `rule_id` here.
 
-            Only valid when query property is undefined.
+            Only valid when query, filter and search are omitted.
           items:
             type: string
           minItems: 1
@@ -6172,6 +6203,11 @@ components:
         query:
           description: Query to filter rules.
           type: string
+        search:
+          $ref: '#/components/schemas/GranularRulesSearch'
+          description: Free-text search for the rules to act on, interpreted like the
+            rules table search. Requires Kibana 9.7.0 or later.
+          x-state: Added in 9.7.0
       required:
         - action
     BulkEditActionResponse:
@@ -6260,6 +6296,10 @@ components:
             $ref: '#/components/schemas/BulkActionEditPayload'
           minItems: 1
           type: array
+        filter:
+          $ref: '#/components/schemas/NamedRulesFilter'
+          description: Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+          x-state: Added in 9.7.0
         gap_auto_fill_scheduler_id:
           description: Gap auto fill scheduler ID used to determine gap fill status for
             rules
@@ -6281,7 +6321,7 @@ components:
             Array of rule `id`s to which a bulk action will be applied. Do not
             use rule's `rule_id` here.
 
-            Only valid when query property is undefined.
+            Only valid when query, filter and search are omitted.
           items:
             type: string
           minItems: 1
@@ -6289,6 +6329,11 @@ components:
         query:
           description: Query to filter rules.
           type: string
+        search:
+          $ref: '#/components/schemas/GranularRulesSearch'
+          description: Free-text search for the rules to act on, interpreted like the
+            rules table search. Requires Kibana 9.7.0 or later.
+          x-state: Added in 9.7.0
       required:
         - action
         - edit
@@ -6303,6 +6348,10 @@ components:
           enum:
             - enable
           type: string
+        filter:
+          $ref: '#/components/schemas/NamedRulesFilter'
+          description: Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+          x-state: Added in 9.7.0
         gap_auto_fill_scheduler_id:
           description: Gap auto fill scheduler ID used to determine gap fill status for
             rules
@@ -6324,7 +6373,7 @@ components:
             Array of rule `id`s to which a bulk action will be applied. Do not
             use rule's `rule_id` here.
 
-            Only valid when query property is undefined.
+            Only valid when query, filter and search are omitted.
           items:
             type: string
           minItems: 1
@@ -6332,6 +6381,11 @@ components:
         query:
           description: Query to filter rules.
           type: string
+        search:
+          $ref: '#/components/schemas/GranularRulesSearch'
+          description: Free-text search for the rules to act on, interpreted like the
+            rules table search. Requires Kibana 9.7.0 or later.
+          x-state: Added in 9.7.0
       required:
         - action
     BulkExportActionResponse:
@@ -6343,6 +6397,10 @@ components:
           enum:
             - export
           type: string
+        filter:
+          $ref: '#/components/schemas/NamedRulesFilter'
+          description: Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+          x-state: Added in 9.7.0
         gap_auto_fill_scheduler_id:
           description: Gap auto fill scheduler ID used to determine gap fill status for
             rules
@@ -6364,7 +6422,7 @@ components:
             Array of rule `id`s to which a bulk action will be applied. Do not
             use rule's `rule_id` here.
 
-            Only valid when query property is undefined.
+            Only valid when query, filter and search are omitted.
           items:
             type: string
           minItems: 1
@@ -6372,6 +6430,11 @@ components:
         query:
           description: Query to filter rules.
           type: string
+        search:
+          $ref: '#/components/schemas/GranularRulesSearch'
+          description: Free-text search for the rules to act on, interpreted like the
+            rules table search. Requires Kibana 9.7.0 or later.
+          x-state: Added in 9.7.0
       required:
         - action
     BulkGapsFillingSkipReason:
@@ -6399,6 +6462,10 @@ components:
           required:
             - start_date
             - end_date
+        filter:
+          $ref: '#/components/schemas/NamedRulesFilter'
+          description: Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+          x-state: Added in 9.7.0
         gap_auto_fill_scheduler_id:
           description: Gap auto fill scheduler ID used to determine gap fill status for
             rules
@@ -6420,7 +6487,7 @@ components:
             Array of rule `id`s to which a bulk action will be applied. Do not
             use rule's `rule_id` here.
 
-            Only valid when query property is undefined.
+            Only valid when query, filter and search are omitted.
           items:
             type: string
           minItems: 1
@@ -6428,6 +6495,11 @@ components:
         query:
           description: Query to filter rules.
           type: string
+        search:
+          $ref: '#/components/schemas/GranularRulesSearch'
+          description: Free-text search for the rules to act on, interpreted like the
+            rules table search. Requires Kibana 9.7.0 or later.
+          x-state: Added in 9.7.0
       required:
         - action
         - fill_gaps
@@ -6438,6 +6510,10 @@ components:
           enum:
             - run
           type: string
+        filter:
+          $ref: '#/components/schemas/NamedRulesFilter'
+          description: Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+          x-state: Added in 9.7.0
         gap_auto_fill_scheduler_id:
           description: Gap auto fill scheduler ID used to determine gap fill status for
             rules
@@ -6459,7 +6535,7 @@ components:
             Array of rule `id`s to which a bulk action will be applied. Do not
             use rule's `rule_id` here.
 
-            Only valid when query property is undefined.
+            Only valid when query, filter and search are omitted.
           items:
             type: string
           minItems: 1
@@ -6480,6 +6556,11 @@ components:
           required:
             - start_date
             - end_date
+        search:
+          $ref: '#/components/schemas/GranularRulesSearch'
+          description: Free-text search for the rules to act on, interpreted like the
+            rules table search. Requires Kibana 9.7.0 or later.
+          x-state: Added in 9.7.0
       required:
         - action
         - run
@@ -7857,6 +7938,27 @@ components:
         - rule_disabled
         - rule_did_not_run
       type: string
+    GranularRulesSearch:
+      additionalProperties: false
+      description: >
+        Free-text search combined with `filter`. Interpreted according to search
+        mode.
+      type: object
+      properties:
+        mode:
+          $ref: '#/components/schemas/GranularRulesSearchMode'
+        term:
+          maxLength: 10000
+          type: string
+      required:
+        - term
+    GranularRulesSearchMode:
+      default: legacy
+      description: |
+        Search mode for free-text search combined with `filter`.
+      enum:
+        - legacy
+      type: string
     HistoryWindowStart:
       description: Start date to use when checking if a term has been seen before.
         Supports relative dates – for example, now-30d will search the last 30
@@ -8604,6 +8706,107 @@ components:
         - status
         - version
         - updated
+    NamedRulesFilter:
+      additionalProperties: false
+      type: object
+      properties:
+        filters:
+          additionalProperties: false
+          type: object
+          properties:
+            last_execution_status:
+              additionalProperties: false
+              description: >
+                Match rules by the outcome of their last execution. Included
+                statuses combine with OR.
+
+                `warning` is shown as "Partial failure" in the UI. Rules that
+                never ran have no status.
+              type: object
+              properties:
+                exclude:
+                  items:
+                    $ref: '#/components/schemas/RuleLastExecutionStatusOption'
+                  maxItems: 3
+                  minItems: 1
+                  type: array
+                include:
+                  items:
+                    $ref: '#/components/schemas/RuleLastExecutionStatusOption'
+                  maxItems: 3
+                  minItems: 1
+                  type: array
+            rule_source:
+              additionalProperties: false
+              description: Match Elastic (prebuilt) or custom rules. Included sources combine
+                with OR.
+              type: object
+              properties:
+                exclude:
+                  items:
+                    $ref: '#/components/schemas/RuleSourceOption'
+                  maxItems: 2
+                  minItems: 1
+                  type: array
+                include:
+                  items:
+                    $ref: '#/components/schemas/RuleSourceOption'
+                  maxItems: 2
+                  minItems: 1
+                  type: array
+            state:
+              additionalProperties: false
+              description: Match rules by state. A rule has one state, so included states
+                combine with OR.
+              type: object
+              properties:
+                exclude:
+                  items:
+                    $ref: '#/components/schemas/RuleStateOption'
+                  maxItems: 2
+                  minItems: 1
+                  type: array
+                include:
+                  items:
+                    $ref: '#/components/schemas/RuleStateOption'
+                  maxItems: 2
+                  minItems: 1
+                  type: array
+            tags:
+              additionalProperties: false
+              description: Match literal tags. Excluding any listed tag vetoes a match.
+              type: object
+              properties:
+                exclude:
+                  items:
+                    maxLength: 256
+                    minLength: 1
+                    type: string
+                  maxItems: 50
+                  minItems: 1
+                  type: array
+                include:
+                  items:
+                    maxLength: 256
+                    minLength: 1
+                    type: string
+                  maxItems: 50
+                  minItems: 1
+                  type: array
+                match:
+                  default: all
+                  description: Require all or any included tags. Does not affect exclusions.
+                  enum:
+                    - all
+                    - any
+                  type: string
+        mode:
+          enum:
+            - filters
+          type: string
+      required:
+        - mode
+        - filters
     NewTermsFields:
       description: Fields to monitor for new values.
       items:
@@ -10418,6 +10621,12 @@ components:
       type: string
     RuleIntervalTo:
       type: string
+    RuleLastExecutionStatusOption:
+      enum:
+        - succeeded
+        - warning
+        - failed
+      type: string
     RuleLicense:
       description: The rule's license.
       type: string
@@ -10575,6 +10784,16 @@ components:
       oneOf:
         - $ref: '#/components/schemas/ExternalRuleSource'
         - $ref: '#/components/schemas/InternalRuleSource'
+    RuleSourceOption:
+      enum:
+        - elastic
+        - custom
+      type: string
+    RuleStateOption:
+      enum:
+        - enabled
+        - disabled
+      type: string
     RuleTagArray:
       description: String array containing words and phrases to help categorize,
         filter, and search rules. Defaults to an empty array.
