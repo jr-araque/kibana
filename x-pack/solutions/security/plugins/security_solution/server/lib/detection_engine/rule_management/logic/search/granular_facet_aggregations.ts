@@ -146,6 +146,9 @@ const COUNT_CATEGORY_FILTER: Partial<Record<GranularRulesFacetCategory, NamedFil
   tags: 'tags',
   enabled: 'state',
   lastRunOutcome: 'last_execution_status',
+  severity: 'severity',
+  type: 'type',
+  source: 'rule_source',
 };
 
 interface OwnSelectionCount {

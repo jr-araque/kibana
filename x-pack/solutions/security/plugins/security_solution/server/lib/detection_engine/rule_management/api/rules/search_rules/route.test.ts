@@ -269,6 +269,31 @@ describe('search rules route', () => {
   });
 
   it.each([
+    ['severity', { severity: { include: ['high'] } }, 'alert.attributes.params.severity'],
+    ['type', { type: { include: ['eql'] } }, 'alert.attributes.params.type'],
+    ['source', { rule_source: { include: ['custom'] } }, 'alert.attributes.params.immutable'],
+  ])('counts %s without its own selection', async (category, filters, field) => {
+    clients.rulesClient.find.mockResolvedValue(getFindResultWithSingleHit());
+    const request = requestMock.create({
+      method: 'post',
+      path: RULE_MANAGEMENT_RULES_URL_SEARCH,
+      body: {
+        per_page: 1,
+        filter: { mode: 'filters', filters: { ...filters, state: { include: ['enabled'] } } },
+        aggregations: { counts: [category] },
+      },
+    });
+
+    const response = await server.inject(request, requestContextMock.convertContext(context));
+
+    expect(response.status).toBe(200);
+    const [results, counts] = clients.rulesClient.find.mock.calls;
+    expect(results[0]?.options?.filter).toContain(field);
+    expect(counts[0]?.options?.filter).toContain('alert.attributes.enabled: (true)');
+    expect(counts[0]?.options?.filter).not.toContain(field);
+  });
+
+  it.each([
     { filter: { mode: 'filters', filters: {} } },
     { filter: { mode: 'filters', filters: { tags: { match: 'any' } } } },
     { filter: { mode: 'filters', filters: { rule_source: {} } } },
