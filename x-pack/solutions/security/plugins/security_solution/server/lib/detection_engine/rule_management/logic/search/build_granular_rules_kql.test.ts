@@ -48,12 +48,24 @@ describe('buildGranularRulesKql', () => {
     expect(kql).toBe(`(alert.attributes.enabled: true) AND (${convertRuleSearchTermToKQL('sql')})`);
   });
 
-  it('requires all included tags by default and treats punctuation as literal', () => {
+  it('matches any included tag by default', () => {
+    const kql = buildGranularRulesKql({
+      filter: GranularRulesFilter.parse({
+        mode: 'filters',
+        filters: { tags: { include: ['Endpoint', 'Network'] } },
+      }),
+      search: undefined,
+    });
+
+    expect(kql).toBe('alert.attributes.tags: ("Endpoint" OR "Network")');
+  });
+
+  it('requires all included tags with match all and treats punctuation as literal', () => {
     const tag = 'Endpoint: "Windows"*';
     const kql = buildGranularRulesKql({
       filter: GranularRulesFilter.parse({
         mode: 'filters',
-        filters: { tags: { include: [tag, 'Network'] } },
+        filters: { tags: { include: [tag, 'Network'], match: 'all' } },
       }),
       search: undefined,
     });

@@ -141,16 +141,14 @@ export const BulkActionBase = lazySchema(() =>
      */
     query: z.string().optional().describe('Query to filter rules.'),
     /**
-     * Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+     * Named filter for the rules to act on.
      */
-    filter: NamedRulesFilter.optional().describe(
-      'Named filter for the rules to act on. Requires Kibana 9.7.0 or later.'
-    ),
+    filter: NamedRulesFilter.optional().describe('Named filter for the rules to act on.'),
     /**
-     * Free-text search for the rules to act on, interpreted like the rules table search. Requires Kibana 9.7.0 or later.
+     * Free-text search for the rules to act on, interpreted like the rules table search.
      */
     search: GranularRulesSearch.optional().describe(
-      'Free-text search for the rules to act on, interpreted like the rules table search. Requires Kibana 9.7.0 or later.'
+      'Free-text search for the rules to act on, interpreted like the rules table search.'
     ),
     /**
       * Array of rule `id`s to which a bulk action will be applied. Do not use rule's `rule_id` here.

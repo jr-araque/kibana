@@ -9,6 +9,14 @@ import type {
   GranularRulesFilter,
   GranularRulesSearch,
   NamedRulesFilter,
+  RuleLastExecutionStatusOption,
+  RuleSourceOption,
+  RuleStateOption,
+} from '../../../../../../common/api/detection_engine/rule_management';
+import {
+  RuleLastExecutionStatusOptionEnum,
+  RuleSourceOptionEnum,
+  RuleStateOptionEnum,
 } from '../../../../../../common/api/detection_engine/rule_management';
 import {
   ENABLED_FIELD,
@@ -27,14 +35,27 @@ interface Selection {
   exclude?: string[];
 }
 
+const STATE_VALUES: Record<RuleStateOption, string> = {
+  [RuleStateOptionEnum.enabled]: 'true',
+  [RuleStateOptionEnum.disabled]: 'false',
+};
+
+const RULE_SOURCE_VALUES: Record<RuleSourceOption, string> = {
+  [RuleSourceOptionEnum.elastic]: 'true',
+  [RuleSourceOptionEnum.custom]: 'false',
+};
+
+const LAST_EXECUTION_STATUS_VALUES: Record<RuleLastExecutionStatusOption, string> = {
+  [RuleLastExecutionStatusOptionEnum.succeeded]: '"succeeded"',
+  [RuleLastExecutionStatusOptionEnum.warning]: '"warning"',
+  [RuleLastExecutionStatusOptionEnum.failed]: '"failed"',
+};
+
 /** Storage field and KQL value for each option of the single-value named filters. */
 const OPTION_FILTERS: Record<OptionFilterKey, { field: string; values: Record<string, string> }> = {
-  state: { field: ENABLED_FIELD, values: { enabled: 'true', disabled: 'false' } },
-  rule_source: { field: PARAMS_IMMUTABLE_FIELD, values: { elastic: 'true', custom: 'false' } },
-  last_execution_status: {
-    field: LAST_RUN_OUTCOME_FIELD,
-    values: { succeeded: '"succeeded"', warning: '"warning"', failed: '"failed"' },
-  },
+  state: { field: ENABLED_FIELD, values: STATE_VALUES },
+  rule_source: { field: PARAMS_IMMUTABLE_FIELD, values: RULE_SOURCE_VALUES },
+  last_execution_status: { field: LAST_RUN_OUTCOME_FIELD, values: LAST_EXECUTION_STATUS_VALUES },
 };
 
 const OPTION_FILTER_KEYS = Object.keys(OPTION_FILTERS) as OptionFilterKey[];
@@ -71,7 +92,7 @@ const namedFiltersToKql = (filters: NamedFilters): string[] => {
           include: tags.include?.map(prepareKQLStringParam),
           exclude: tags.exclude?.map(prepareKQLStringParam),
         },
-        tags.match === 'any' ? 'OR' : 'AND'
+        tags.match === 'all' ? 'AND' : 'OR'
       )
     : [];
 

@@ -139,7 +139,7 @@ components:
                 match:
                   type: string
                   enum: [all, any]
-                  default: all
+                  default: any
                   description: Require all or any included tags. Does not affect exclusions.
 
     RuleStateOption:

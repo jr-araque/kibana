@@ -2363,15 +2363,6 @@ paths:
         match the selection or to the rules listed by their IDs.
 
 
-        Select rules with one of: a KQL string in `query`, a named `filter` with
-        an optional free-text `search` (rules must match both), or rule `ids`.
-        `query` cannot be combined with `filter` or `search`.
-
-        The `filter` and `search` fields require Kibana 9.7.0 or later. Earlier
-        versions ignore them, and a request without `query` or `ids` then
-        applies the action to all rules.
-
-
         The edit action allows you to add, delete, or set tags, index patterns,
         investigation fields, rule actions and schedules for multiple rules at
         once. 
@@ -2385,6 +2376,12 @@ paths:
         rule that already has that action, a new action is created with a new
         unique ID.
 
+
+        Select rules with one of: a KQL string in `query`, a named `filter` with
+        an optional free-text `search` (rules must match both), or rule `ids`.
+        `query` cannot be combined with `filter` or `search`.
+
+
         > warn
 
         > When used with [API
@@ -2396,6 +2393,13 @@ paths:
         > If the API key that is used for authorization has different privileges
         than the key that created or most recently updated the rule, the rule
         behavior might change.
+
+
+        > warn
+
+        > The `filter` and `search` fields require Kibana 9.7.0 or later.
+        Earlier versions ignore them, so a request without `query` or `ids`
+        applies the action to all rules.
       operationId: PerformRulesBulkAction
       parameters:
         - description: >
@@ -5166,7 +5170,7 @@ components:
           type: string
         filter:
           $ref: '#/components/schemas/NamedRulesFilter'
-          description: Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+          description: Named filter for the rules to act on.
           x-state: Added in 9.7.0
         gap_auto_fill_scheduler_id:
           description: Gap auto fill scheduler ID used to determine gap fill status for
@@ -5200,7 +5204,7 @@ components:
         search:
           $ref: '#/components/schemas/GranularRulesSearch'
           description: Free-text search for the rules to act on, interpreted like the
-            rules table search. Requires Kibana 9.7.0 or later.
+            rules table search.
           x-state: Added in 9.7.0
       required:
         - action
@@ -5217,7 +5221,7 @@ components:
           type: string
         filter:
           $ref: '#/components/schemas/NamedRulesFilter'
-          description: Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+          description: Named filter for the rules to act on.
           x-state: Added in 9.7.0
         gap_auto_fill_scheduler_id:
           description: Gap auto fill scheduler ID used to determine gap fill status for
@@ -5251,7 +5255,7 @@ components:
         search:
           $ref: '#/components/schemas/GranularRulesSearch'
           description: Free-text search for the rules to act on, interpreted like the
-            rules table search. Requires Kibana 9.7.0 or later.
+            rules table search.
           x-state: Added in 9.7.0
       required:
         - action
@@ -5277,7 +5281,7 @@ components:
             - include_expired_exceptions
         filter:
           $ref: '#/components/schemas/NamedRulesFilter'
-          description: Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+          description: Named filter for the rules to act on.
           x-state: Added in 9.7.0
         gap_auto_fill_scheduler_id:
           description: Gap auto fill scheduler ID used to determine gap fill status for
@@ -5311,7 +5315,7 @@ components:
         search:
           $ref: '#/components/schemas/GranularRulesSearch'
           description: Free-text search for the rules to act on, interpreted like the
-            rules table search. Requires Kibana 9.7.0 or later.
+            rules table search.
           x-state: Added in 9.7.0
       required:
         - action
@@ -5403,7 +5407,7 @@ components:
           type: array
         filter:
           $ref: '#/components/schemas/NamedRulesFilter'
-          description: Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+          description: Named filter for the rules to act on.
           x-state: Added in 9.7.0
         gap_auto_fill_scheduler_id:
           description: Gap auto fill scheduler ID used to determine gap fill status for
@@ -5437,7 +5441,7 @@ components:
         search:
           $ref: '#/components/schemas/GranularRulesSearch'
           description: Free-text search for the rules to act on, interpreted like the
-            rules table search. Requires Kibana 9.7.0 or later.
+            rules table search.
           x-state: Added in 9.7.0
       required:
         - action
@@ -5455,7 +5459,7 @@ components:
           type: string
         filter:
           $ref: '#/components/schemas/NamedRulesFilter'
-          description: Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+          description: Named filter for the rules to act on.
           x-state: Added in 9.7.0
         gap_auto_fill_scheduler_id:
           description: Gap auto fill scheduler ID used to determine gap fill status for
@@ -5489,7 +5493,7 @@ components:
         search:
           $ref: '#/components/schemas/GranularRulesSearch'
           description: Free-text search for the rules to act on, interpreted like the
-            rules table search. Requires Kibana 9.7.0 or later.
+            rules table search.
           x-state: Added in 9.7.0
       required:
         - action
@@ -5504,7 +5508,7 @@ components:
           type: string
         filter:
           $ref: '#/components/schemas/NamedRulesFilter'
-          description: Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+          description: Named filter for the rules to act on.
           x-state: Added in 9.7.0
         gap_auto_fill_scheduler_id:
           description: Gap auto fill scheduler ID used to determine gap fill status for
@@ -5538,7 +5542,7 @@ components:
         search:
           $ref: '#/components/schemas/GranularRulesSearch'
           description: Free-text search for the rules to act on, interpreted like the
-            rules table search. Requires Kibana 9.7.0 or later.
+            rules table search.
           x-state: Added in 9.7.0
       required:
         - action
@@ -5569,7 +5573,7 @@ components:
             - end_date
         filter:
           $ref: '#/components/schemas/NamedRulesFilter'
-          description: Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+          description: Named filter for the rules to act on.
           x-state: Added in 9.7.0
         gap_auto_fill_scheduler_id:
           description: Gap auto fill scheduler ID used to determine gap fill status for
@@ -5603,7 +5607,7 @@ components:
         search:
           $ref: '#/components/schemas/GranularRulesSearch'
           description: Free-text search for the rules to act on, interpreted like the
-            rules table search. Requires Kibana 9.7.0 or later.
+            rules table search.
           x-state: Added in 9.7.0
       required:
         - action
@@ -5617,7 +5621,7 @@ components:
           type: string
         filter:
           $ref: '#/components/schemas/NamedRulesFilter'
-          description: Named filter for the rules to act on. Requires Kibana 9.7.0 or later.
+          description: Named filter for the rules to act on.
           x-state: Added in 9.7.0
         gap_auto_fill_scheduler_id:
           description: Gap auto fill scheduler ID used to determine gap fill status for
@@ -5664,7 +5668,7 @@ components:
         search:
           $ref: '#/components/schemas/GranularRulesSearch'
           description: Free-text search for the rules to act on, interpreted like the
-            rules table search. Requires Kibana 9.7.0 or later.
+            rules table search.
           x-state: Added in 9.7.0
       required:
         - action
@@ -7778,7 +7782,7 @@ components:
                   minItems: 1
                   type: array
                 match:
-                  default: all
+                  default: any
                   description: Require all or any included tags. Does not affect exclusions.
                   enum:
                     - all

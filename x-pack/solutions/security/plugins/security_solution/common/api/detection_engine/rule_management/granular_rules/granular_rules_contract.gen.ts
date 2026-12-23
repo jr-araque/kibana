@@ -135,7 +135,7 @@ export const NamedRulesFilter = lazySchema(() =>
               match: z
                 .enum(['all', 'any'])
                 .optional()
-                .default('all')
+                .default('any')
                 .describe('Require all or any included tags. Does not affect exclusions.'),
             })
             .strict()
