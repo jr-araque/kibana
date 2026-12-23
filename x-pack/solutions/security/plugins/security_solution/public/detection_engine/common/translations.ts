@@ -933,14 +933,14 @@ export const TAGS_MATCH_LEGEND = i18n.translate(
 export const TAGS_MATCH_ANY = i18n.translate(
   'xpack.securitySolution.detectionEngine.rules.allRules.filters.tagsMatchAny',
   {
-    defaultMessage: 'Any tag',
+    defaultMessage: 'Has any',
   }
 );
 
 export const TAGS_MATCH_ALL = i18n.translate(
   'xpack.securitySolution.detectionEngine.rules.allRules.filters.tagsMatchAll',
   {
-    defaultMessage: 'All tags',
+    defaultMessage: 'Has all',
   }
 );
 

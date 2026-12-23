@@ -150,7 +150,7 @@ const TagsFilterPopoverComponent = ({
             }}
           >
             <EuiFlexGroup direction="column" gutterSize="s" responsive={false}>
-              {matchAndExclude && selectedTags.length > 1 && (
+              {matchAndExclude && (
                 <EuiFlexItem grow={false}>
                   <EuiButtonGroup
                     legend={i18n.TAGS_MATCH_LEGEND}

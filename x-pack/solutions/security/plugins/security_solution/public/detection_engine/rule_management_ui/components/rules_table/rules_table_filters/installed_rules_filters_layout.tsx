@@ -351,7 +351,7 @@ const TagFacet = ({ availableTags, counts, filterTerm }: TagFacetProps) => {
           <EuiSpacer size="s" />
         </>
       )}
-      {tags.length > 1 && (
+      {filterTerm === undefined && (
         <>
           <EuiButtonGroup
             legend={translations.TAGS_MATCH_LEGEND}
