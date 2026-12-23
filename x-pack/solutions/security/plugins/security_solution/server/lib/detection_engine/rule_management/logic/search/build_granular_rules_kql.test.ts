@@ -138,7 +138,8 @@ describe('buildGranularRulesKql', () => {
   it.each([
     [
       { severity: { include: ['high', 'critical'] } },
-      'alert.attributes.params.severity: ("high" OR "critical")',
+      // Alerting rewrites only the first value of `field: (a OR b)` to mapped_params, so each value gets its own field.
+      '(alert.attributes.params.severity: "high" OR alert.attributes.params.severity: "critical")',
     ],
     [
       { type: { exclude: ['machine_learning'] } },

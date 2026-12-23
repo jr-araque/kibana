@@ -57,6 +57,17 @@ const matchField =
       .map((value) => kqlValues?.[value] ?? prepareKQLStringParam(value))
       .join(` ${join} `)})`;
 
+/**
+ * Repeats `field` for every value. Alerting rewrites mapped params such as severity
+ * (`high` to `60-high`) only in the first value of `field: (a OR b)`.
+ */
+const matchMappedParam =
+  (field: string): ToClause =>
+  (values) => {
+    const clauses = values.map((value) => `${field}: ${prepareKQLStringParam(value)}`);
+    return clauses.length > 1 ? `(${clauses.join(' OR ')})` : clauses[0];
+  };
+
 const SUBTECHNIQUE_ID = /\.\d{3}$/;
 
 /** Techniques and sub-techniques live in different fields, so a mixed list ORs both. */
@@ -76,7 +87,7 @@ const VALUE_FILTERS: Record<ValueFilterKey, ToClause> = {
   state: matchField(ENABLED_FIELD, STATE_VALUES),
   rule_source: matchField(PARAMS_IMMUTABLE_FIELD, RULE_SOURCE_VALUES),
   last_execution_status: matchField(LAST_RUN_OUTCOME_FIELD),
-  severity: matchField(PARAMS_SEVERITY_FIELD),
+  severity: matchMappedParam(PARAMS_SEVERITY_FIELD),
   type: matchField(PARAMS_TYPE_FIELD),
   mitre_tactic: matchField(RULE_PARAMS_FIELDS.TACTIC_ID),
   mitre_technique: matchTechniques,
