@@ -21,8 +21,8 @@ import type { SecuritySolutionPluginRouter } from '../../../../../../types';
 import { findRules } from '../../../logic/search/find_rules';
 import { buildGranularRulesKql } from '../../../logic/search/build_granular_rules_kql';
 import {
-  buildAggregations,
-  expandRawAggregationResult,
+  buildSearchFacetAggregations,
+  expandSearchFacetCounts,
   fetchOwnSelectionCounts,
   getTruncatedCategories,
   splitCountCategories,
@@ -149,14 +149,13 @@ export const searchRulesRoute = (router: SecuritySolutionPluginRouter, _logger: 
               filter: combinedKql,
               fields: translateSearchFieldsToSoFields(fields),
               searchAfter: shouldUseSearchAfter ? searchAfterParam : undefined,
-              aggregations:
-                listing.length > 0 ? buildAggregations({ categories: listing }) : undefined,
+              aggregations: listing.length > 0 ? buildSearchFacetAggregations(listing) : undefined,
               ruleIds,
             }),
             fetchOwnSelectionCounts({ rulesClient, filter, search, ruleIds, ownSelection }),
           ]);
 
-          const listingCounts = expandRawAggregationResult(rules.aggregations, listing);
+          const listingCounts = expandSearchFacetCounts(rules.aggregations, listing);
           const counts =
             listingCounts || ownSelectionCounts
               ? { ...listingCounts, ...ownSelectionCounts }

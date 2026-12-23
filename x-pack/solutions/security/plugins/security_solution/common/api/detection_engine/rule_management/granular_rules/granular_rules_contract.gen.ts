@@ -270,7 +270,42 @@ export type GranularRulesFacetCategoryEnum = typeof GranularRulesFacetCategory.e
 export const GranularRulesFacetCategoryEnum = GranularRulesFacetCategory.enum;
 
 /**
-  * Aggregation options on `_search`.
+  * A count category on `_search`. Each category has the name of a named filter, and its counts use that filter's values,
+so a value read from `counts` can be sent back in `filter.filters`.
+
+  */
+export const SearchGranularRulesFacetCategory = lazySchema(() =>
+  z.enum(['tags', 'state', 'rule_source', 'last_execution_status', 'type', 'severity'])
+);
+export type SearchGranularRulesFacetCategory = z.infer<typeof SearchGranularRulesFacetCategory>;
+export type SearchGranularRulesFacetCategoryEnum = typeof SearchGranularRulesFacetCategory.enum;
+export const SearchGranularRulesFacetCategoryEnum = SearchGranularRulesFacetCategory.enum;
+
+/**
+ * Aggregation options on `_search`.
+ */
+export const SearchGranularRulesAggregations = lazySchema(() =>
+  z
+    .object({
+      /**
+      * Count categories to compute over the filtered and searched rules. A category with a selection in the named filter
+is counted without that selection, so its counts show every option. Tags with `match: all` follow the selection.
+
+      */
+      counts: z
+        .array(SearchGranularRulesFacetCategory)
+        .max(6)
+        .optional()
+        .describe(
+          'Count categories to compute over the filtered and searched rules. A category with a selection in the named filter\nis counted without that selection, so its counts show every option. Tags with `match: all` follow the selection.\n'
+        ),
+    })
+    .strict()
+);
+export type SearchGranularRulesAggregations = z.infer<typeof SearchGranularRulesAggregations>;
+
+/**
+  * Aggregation options on the prebuilt rules upgrade review.
 
   */
 export const SearchRulesAggregations = lazySchema(() =>

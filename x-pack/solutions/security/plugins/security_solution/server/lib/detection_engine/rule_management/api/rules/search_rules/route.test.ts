@@ -253,7 +253,7 @@ describe('search rules route', () => {
           mode: 'filters',
           filters: { state: { include: ['enabled'] }, tags: { include: ['one'] } },
         },
-        aggregations: { counts: ['tags', 'enabled'] },
+        aggregations: { counts: ['tags', 'state'] },
       },
     });
 
@@ -312,7 +312,7 @@ describe('search rules route', () => {
   it.each([
     ['severity', { severity: { include: ['high'] } }, 'alert.attributes.params.severity'],
     ['type', { type: { include: ['eql'] } }, 'alert.attributes.params.type'],
-    ['source', { rule_source: { include: ['custom'] } }, 'alert.attributes.params.immutable'],
+    ['rule_source', { rule_source: { include: ['custom'] } }, 'alert.attributes.params.immutable'],
   ])('counts %s without its own selection', async (category, filters, field) => {
     clients.rulesClient.find.mockResolvedValue(getFindResultWithSingleHit());
     const request = requestMock.create({
@@ -393,16 +393,18 @@ describe('search rules route', () => {
       );
     });
 
-    it('includes facet values with doc_count 0 in counts', async () => {
+    it('returns counts with the named filter values and keeps zero counts', async () => {
       clients.rulesClient.find.mockResolvedValue({
         ...getFindResultWithSingleHit(),
         aggregations: {
-          facet_enabled: {
+          facet_state: {
             buckets: [
-              { key: true, doc_count: 5 },
-              { key: false, doc_count: 0 },
+              { key: 1, key_as_string: 'true', doc_count: 5 },
+              { key: 0, key_as_string: 'false', doc_count: 0 },
             ],
           },
+          facet_rule_source: { buckets: [{ key: 'true', doc_count: 4 }] },
+          facet_last_execution_status: { buckets: [{ key: 'warning', doc_count: 2 }] },
         },
       });
 
@@ -411,7 +413,7 @@ describe('search rules route', () => {
         path: RULE_MANAGEMENT_RULES_URL_SEARCH,
         body: {
           ...defaultInput,
-          aggregations: { counts: ['enabled'] },
+          aggregations: { counts: ['state', 'rule_source', 'last_execution_status'] },
         },
       });
 
@@ -419,7 +421,9 @@ describe('search rules route', () => {
 
       expect(response.status).toEqual(200);
       expect(response.body.counts).toEqual({
-        enabled: { true: 5, false: 0 },
+        state: { enabled: 5, disabled: 0 },
+        rule_source: { elastic: 4 },
+        last_execution_status: { warning: 2 },
       });
     });
   });

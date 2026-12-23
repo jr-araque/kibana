@@ -282,11 +282,38 @@ components:
         - source
 
 
+    SearchGranularRulesFacetCategory:
+      type: string
+      description: |
+        A count category on `_search`. Each category has the name of a named filter, and its counts use that filter's values,
+        so a value read from `counts` can be sent back in `filter.filters`.
+      enum:
+        - tags
+        - state
+        - rule_source
+        - last_execution_status
+        - type
+        - severity
+
+    SearchGranularRulesAggregations:
+      type: object
+      additionalProperties: false
+      description: Aggregation options on `_search`.
+      properties:
+        counts:
+          type: array
+          maxItems: 6
+          description: |
+            Count categories to compute over the filtered and searched rules. A category with a selection in the named filter
+            is counted without that selection, so its counts show every option. Tags with `match: all` follow the selection.
+          items:
+            $ref: '#/components/schemas/SearchGranularRulesFacetCategory'
+
     SearchRulesAggregations:
       type: object
       additionalProperties: false
       description: |
-        Aggregation options on `_search`.
+        Aggregation options on the prebuilt rules upgrade review.
       properties:
         counts:
           type: array

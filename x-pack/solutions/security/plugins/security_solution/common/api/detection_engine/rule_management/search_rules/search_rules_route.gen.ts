@@ -18,10 +18,10 @@ import { z, lazySchema } from '@kbn/zod/v4';
 
 import {
   GranularRulesFilter,
-  SearchRulesAggregations,
+  SearchGranularRulesAggregations,
   GranularRulesSearch,
   FacetCounts,
-  GranularRulesFacetCategory,
+  SearchGranularRulesFacetCategory,
 } from '../granular_rules/granular_rules_contract.gen';
 import { FindRulesSortField } from '../find_rules/find_rules_route.gen';
 import { SortOrder } from '../../model/sorting.gen';
@@ -70,7 +70,7 @@ export const SearchRulesRequestBody = lazySchema(() =>
       filter: GranularRulesFilter.optional().describe(
         'Filter applied to detection rules. Accepts a KQL expression or named filters.'
       ),
-      aggregations: SearchRulesAggregations.optional(),
+      aggregations: SearchGranularRulesAggregations.optional(),
       search: GranularRulesSearch.optional(),
       sort_field: FindRulesSortField.optional(),
       sort_order: SortOrder.optional(),
@@ -159,7 +159,7 @@ Tags return up to 10,000 values. Other categories return up to 200.
 
       */
       truncated_counts: z
-        .array(GranularRulesFacetCategory)
+        .array(SearchGranularRulesFacetCategory)
         .optional()
         .describe(
           'Count categories that reached their value limit, so some values are missing from `counts`.\nTags return up to 10,000 values. Other categories return up to 200.\n'

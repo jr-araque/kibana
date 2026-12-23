@@ -8,7 +8,7 @@
 import { i18n } from '@kbn/i18n';
 import type { Type } from '@kbn/securitysolution-io-ts-alerting-types';
 import type { RuleExecutionStatus, Severity } from '../../../../../../common/api/detection_engine';
-import type { GranularRulesFacetCategory } from '../../../../../../common/api/detection_engine/rule_management';
+import type { SearchGranularRulesFacetCategory } from '../../../../../../common/api/detection_engine/rule_management';
 import { SEVERITY_COLOR } from '../../../../../common/utils/risk_color_palette';
 import {
   getCapitalizedStatusText,
@@ -36,7 +36,7 @@ export interface FacetOption {
 }
 
 export interface FacetGroup {
-  key: GranularRulesFacetCategory;
+  key: SearchGranularRulesFacetCategory;
   label: string;
   options: FacetOption[];
 }
@@ -102,19 +102,19 @@ export const getInstalledRulesFacetGroups = (
 
   return [
     {
-      key: 'enabled',
+      key: 'state',
       label: i18n.translate('xpack.securitySolution.rules.facets.status', {
         defaultMessage: 'Status',
       }),
       options: [
         {
-          value: 'true',
+          value: 'enabled',
           label: translations.ENABLED_RULES,
           isSelected: enabled === true,
           toggle: () => onChange({ enabled: enabled === true ? undefined : true }),
         },
         {
-          value: 'false',
+          value: 'disabled',
           label: translations.DISABLED_RULES,
           isSelected: enabled === false,
           toggle: () => onChange({ enabled: enabled === false ? undefined : false }),
@@ -122,13 +122,13 @@ export const getInstalledRulesFacetGroups = (
       ],
     },
     {
-      key: 'source',
+      key: 'rule_source',
       label: i18n.translate('xpack.securitySolution.rules.facets.source', {
         defaultMessage: 'Source',
       }),
       options: [
         {
-          value: 'true',
+          value: 'elastic',
           label: translations.ELASTIC_RULES,
           isSelected: showElasticRules,
           toggle: () =>
@@ -138,7 +138,7 @@ export const getInstalledRulesFacetGroups = (
             }),
         },
         {
-          value: 'false',
+          value: 'custom',
           label: translations.CUSTOM_RULES,
           isSelected: showCustomRules,
           toggle: () =>
@@ -150,7 +150,7 @@ export const getInstalledRulesFacetGroups = (
       ],
     },
     {
-      key: 'lastRunOutcome',
+      key: 'last_execution_status',
       label: translations.COLUMN_LAST_RESPONSE,
       options: LAST_RESPONSES.map(({ value, status }) => ({
         value,

@@ -424,14 +424,14 @@ const InstalledRulesFacetPanel = ({
 
     return options.length ? [{ ...group, options }] : [];
   });
-  const isRuleState = ({ key }: FacetGroup) => key === 'enabled' || key === 'lastRunOutcome';
+  const isRuleState = ({ key }: FacetGroup) => key === 'state' || key === 'last_execution_status';
   const stateGroups = visibleGroups.filter(isRuleState);
   const ruleGroups = visibleGroups.filter((group) => !isRuleState(group));
   const renderGroup = ({ label, key, options }: FacetGroup) => (
     <FacetSection
       key={key}
       label={label}
-      initiallyOpen={key === 'source' || key === 'severity'}
+      initiallyOpen={key === 'rule_source' || key === 'severity'}
       searching={Boolean(term)}
       selectedCount={
         groups.find((group) => group.key === key)?.options.filter(({ isSelected }) => isSelected)
@@ -608,7 +608,7 @@ export const InstalledRulesFiltersLayout = ({ children }: PropsWithChildren) => 
         ...option,
         key: `${key}-${option.value}`,
         label:
-          key === 'enabled' || key === 'source'
+          key === 'state' || key === 'rule_source'
             ? option.label
             : getFilterChipLabel(label, option.label),
       }))

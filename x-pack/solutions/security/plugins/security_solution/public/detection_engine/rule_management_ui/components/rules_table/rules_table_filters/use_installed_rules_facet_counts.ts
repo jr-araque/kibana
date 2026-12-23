@@ -8,18 +8,18 @@
 import { useQuery } from '@kbn/react-query';
 import type {
   FacetCounts,
-  GranularRulesFacetCategory,
+  SearchGranularRulesFacetCategory,
 } from '../../../../../../common/api/detection_engine/rule_management';
 import { fetchSearchRules } from '../../../../rule_management/api/api';
 import { RULES_FACET_COUNTS_QUERY_KEY } from '../../../../rule_management/api/hooks/use_find_rules_query';
 import type { FilterOptions } from '../../../../rule_management/logic';
 import { toNamedRulesQuery } from '../../../../rule_management/logic/to_named_rules_query';
 
-const CATEGORIES: GranularRulesFacetCategory[] = [
+const CATEGORIES: SearchGranularRulesFacetCategory[] = [
   'tags',
-  'enabled',
-  'source',
-  'lastRunOutcome',
+  'state',
+  'rule_source',
+  'last_execution_status',
   'type',
   'severity',
 ];

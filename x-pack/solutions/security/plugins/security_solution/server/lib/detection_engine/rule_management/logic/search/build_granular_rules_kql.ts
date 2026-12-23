@@ -39,12 +39,12 @@ interface Selection {
   exclude?: string[];
 }
 
-const STATE_VALUES: Record<RuleStateOption, string> = {
+export const STATE_VALUES: Record<RuleStateOption, string> = {
   [RuleStateOptionEnum.enabled]: 'true',
   [RuleStateOptionEnum.disabled]: 'false',
 };
 
-const RULE_SOURCE_VALUES: Record<RuleSourceOption, string> = {
+export const RULE_SOURCE_VALUES: Record<RuleSourceOption, string> = {
   [RuleSourceOptionEnum.elastic]: 'true',
   [RuleSourceOptionEnum.custom]: 'false',
 };

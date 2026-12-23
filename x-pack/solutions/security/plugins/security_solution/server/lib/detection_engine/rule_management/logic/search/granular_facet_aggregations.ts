@@ -7,6 +7,15 @@
 
 import type { AggregationsAggregationContainer } from '@elastic/elasticsearch/lib/api/types';
 import type { RulesClient } from '@kbn/alerting-plugin/server';
+import { invert, mapKeys, partition } from 'lodash';
+import {
+  ENABLED_FIELD,
+  LAST_RUN_OUTCOME_FIELD,
+  PARAMS_IMMUTABLE_FIELD,
+  PARAMS_SEVERITY_FIELD,
+  PARAMS_TYPE_FIELD,
+  TAGS_FIELD,
+} from '../../../../../../common/detection_engine/rule_management/rule_fields';
 
 import { RULES_FACET_CATEGORY_TO_ATTRIBUTE } from '../../../../../../common/api/detection_engine/rule_management/granular_rules/granular_rules_facet_dimensions';
 import type {
@@ -14,23 +23,27 @@ import type {
   GranularRulesFacetCategory,
   GranularRulesFilter,
   GranularRulesSearch,
-  NamedRulesFilter,
+  SearchGranularRulesFacetCategory,
 } from '../../../../../../common/api/detection_engine/rule_management/granular_rules/granular_rules_contract.gen';
 import { findRules } from './find_rules';
-import { buildGranularRulesKql } from './build_granular_rules_kql';
+import {
+  buildGranularRulesKql,
+  RULE_SOURCE_VALUES,
+  STATE_VALUES,
+} from './build_granular_rules_kql';
 
 const DEFAULT_AGGREGATION_MAX_SIZE = 200;
 // shortcut: one terms request, cut off at 10,000 tags and reported in truncated_counts. Page with composite if real tag sets exceed it.
 const TAG_COUNTS_MAX_SIZE = 10_000;
 
-const getFacetSize = (category: GranularRulesFacetCategory): number =>
+const getFacetSize = (category: string): number =>
   category === 'tags' ? TAG_COUNTS_MAX_SIZE : DEFAULT_AGGREGATION_MAX_SIZE;
 
 /** Categories that returned as many values as their bucket limit, so some values may be missing. */
-export const getTruncatedCategories = (
+export const getTruncatedCategories = <Category extends string>(
   counts: FacetCounts | undefined,
-  categories: GranularRulesFacetCategory[]
-): GranularRulesFacetCategory[] =>
+  categories: Category[]
+): Category[] =>
   categories.filter(
     (category) => Object.keys(counts?.[category] ?? {}).length >= getFacetSize(category)
   );
@@ -153,45 +166,65 @@ export const fetchGranularFacetCountsChunked = async ({
   return merged;
 };
 
-type NamedFilterKey = keyof NamedRulesFilter['filters'];
-
-/** The named filter each count category ignores, so its counts cover the category's other options. */
-const COUNT_CATEGORY_FILTER: Partial<Record<GranularRulesFacetCategory, NamedFilterKey>> = {
-  tags: 'tags',
-  enabled: 'state',
-  lastRunOutcome: 'last_execution_status',
-  severity: 'severity',
-  type: 'type',
-  source: 'rule_source',
+/** Storage field of each `_search` count category, and the filter value of each stored value. */
+const SEARCH_FACETS: Record<
+  SearchGranularRulesFacetCategory,
+  { field: string; values?: Record<string, string> }
+> = {
+  tags: { field: TAGS_FIELD },
+  state: { field: ENABLED_FIELD, values: invert(STATE_VALUES) },
+  rule_source: { field: PARAMS_IMMUTABLE_FIELD, values: invert(RULE_SOURCE_VALUES) },
+  last_execution_status: { field: LAST_RUN_OUTCOME_FIELD },
+  type: { field: PARAMS_TYPE_FIELD },
+  severity: { field: PARAMS_SEVERITY_FIELD },
 };
 
-interface OwnSelectionCount {
-  category: GranularRulesFacetCategory;
-  key: NamedFilterKey;
-}
+export const buildSearchFacetAggregations = (
+  categories: SearchGranularRulesFacetCategory[]
+): Record<string, AggregationsAggregationContainer> =>
+  Object.fromEntries(
+    categories.map((category) => [
+      `facet_${category}`,
+      { terms: { field: SEARCH_FACETS[category].field, size: getFacetSize(category) } },
+    ])
+  );
+
+/** Reads `_search` count buckets, keyed by the named filter values. */
+export const expandSearchFacetCounts = (
+  raw: Record<string, unknown> | undefined,
+  categories: SearchGranularRulesFacetCategory[]
+): FacetCounts | undefined => {
+  const counts = expandRawAggregationResult(raw, categories);
+  if (!counts) {
+    return undefined;
+  }
+  for (const category of categories) {
+    const filterValues = SEARCH_FACETS[category].values;
+    const values = counts[category];
+    if (filterValues && values) {
+      counts[category] = mapKeys(values, (_, value) => filterValues[value] ?? value);
+    }
+  }
+  return counts;
+};
 
 /**
  * Splits requested count categories. `listing` categories count over the listing query.
  * `ownSelection` categories have a selection in the named filter and need a query without it.
  */
 export const splitCountCategories = (
-  categories: GranularRulesFacetCategory[],
+  categories: SearchGranularRulesFacetCategory[],
   filter: GranularRulesFilter | undefined
-): { listing: GranularRulesFacetCategory[]; ownSelection: OwnSelectionCount[] } => {
-  const listing: GranularRulesFacetCategory[] = [];
-  const ownSelection: OwnSelectionCount[] = [];
-  for (const category of categories) {
-    const key = COUNT_CATEGORY_FILTER[category];
-    const filters = filter?.mode === 'filters' ? filter.filters : undefined;
-    const selection = key ? filters?.[key] : undefined;
-    // With match all, adding a tag narrows the list, so tag counts follow the selection.
-    const followsSelection = category === 'tags' && filters?.tags?.match === 'all';
-    if (key && !followsSelection && (selection?.include?.length || selection?.exclude?.length)) {
-      ownSelection.push({ category, key });
-    } else {
-      listing.push(category);
-    }
-  }
+): {
+  listing: SearchGranularRulesFacetCategory[];
+  ownSelection: SearchGranularRulesFacetCategory[];
+} => {
+  const filters = filter?.mode === 'filters' ? filter.filters : undefined;
+  // With match all, adding a tag narrows the list, so tag counts follow the selection.
+  const hasOwnSelection = (category: SearchGranularRulesFacetCategory) =>
+    !(category === 'tags' && filters?.tags?.match === 'all') &&
+    Boolean(filters?.[category]?.include?.length || filters?.[category]?.exclude?.length);
+  const [ownSelection, listing] = partition(categories, hasOwnSelection);
   return { listing, ownSelection };
 };
 
@@ -209,7 +242,7 @@ export const fetchOwnSelectionCounts = async ({
   filter: GranularRulesFilter | undefined;
   search: GranularRulesSearch | undefined;
   ruleIds: string[] | undefined;
-  ownSelection: OwnSelectionCount[];
+  ownSelection: SearchGranularRulesFacetCategory[];
 }): Promise<FacetCounts | undefined> => {
   if (filter?.mode !== 'filters' || ownSelection.length === 0) {
     return undefined;
@@ -218,7 +251,7 @@ export const fetchOwnSelectionCounts = async ({
   // accept a single term in a `filter` aggregation, so one request cannot drop each category's
   // own selection. Merge into one query if Core allows bool filters in aggregations.
   const counts = await Promise.all(
-    ownSelection.map(async ({ category, key }) => {
+    ownSelection.map(async (category) => {
       const result = await findRules({
         rulesClient,
         page: 1,
@@ -226,13 +259,13 @@ export const fetchOwnSelectionCounts = async ({
         sortField: undefined,
         sortOrder: undefined,
         filter: buildGranularRulesKql({
-          filter: { ...filter, filters: { ...filter.filters, [key]: undefined } },
+          filter: { ...filter, filters: { ...filter.filters, [category]: undefined } },
           search,
         }),
         ruleIds,
-        aggregations: buildAggregations({ categories: [category] }),
+        aggregations: buildSearchFacetAggregations([category]),
       });
-      return expandRawAggregationResult(result.aggregations, [category]);
+      return expandSearchFacetCounts(result.aggregations, [category]);
     })
   );
   return Object.assign({}, ...counts);
