@@ -290,6 +290,8 @@ export const RulesTableContextProvider = ({ children }: RulesTableContextProvide
       showElasticRules: DEFAULT_FILTER_OPTIONS.showElasticRules,
       showCustomRules: DEFAULT_FILTER_OPTIONS.showCustomRules,
       tags: DEFAULT_FILTER_OPTIONS.tags,
+      excludedTags: undefined,
+      tagsMatch: undefined,
       enabled: undefined,
       ruleExecutionStatus: DEFAULT_FILTER_OPTIONS.ruleExecutionStatus,
       gapFillStatuses: undefined,

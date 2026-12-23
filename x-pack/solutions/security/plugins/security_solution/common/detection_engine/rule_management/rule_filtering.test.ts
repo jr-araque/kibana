@@ -138,6 +138,28 @@ describe('convertRulesFilterToKQL', () => {
     expect(kql).toBe('alert.attributes.tags:("tag1" AND "tag2")');
   });
 
+  it('matches any of the tags with tagsMatch any', () => {
+    const kql = convertRulesFilterToKQL({
+      ...filterOptions,
+      tags: ['tag1', 'tag2'],
+      tagsMatch: 'any',
+    });
+
+    expect(kql).toBe('alert.attributes.tags:("tag1" OR "tag2")');
+  });
+
+  it('excludes rules with any of the excluded tags', () => {
+    const kql = convertRulesFilterToKQL({
+      ...filterOptions,
+      tags: ['tag1'],
+      excludedTags: ['tag2', 'tag3'],
+    });
+
+    expect(kql).toBe(
+      'alert.attributes.tags:("tag1") AND NOT alert.attributes.tags:("tag2" OR "tag3")'
+    );
+  });
+
   it('handles combination of different properties properly', () => {
     const kql = convertRulesFilterToKQL({
       ...filterOptions,

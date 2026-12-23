@@ -8,6 +8,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { EuiSelectableOption } from '@elastic/eui';
 import {
+  EuiButtonGroup,
   EuiFilterButton,
   EuiFlexGroup,
   EuiFlexItem,
@@ -21,11 +22,38 @@ import { caseInsensitiveSort } from '../helpers';
 
 const TAGS_POPOVER_WIDTH = 500;
 
+type TagsMatch = 'any' | 'all';
+
+interface TagsSelection {
+  tags: string[];
+  excludedTags: string[];
+  tagsMatch: TagsMatch;
+}
+
 interface TagsFilterPopoverProps {
   selectedTags: string[];
   tags: string[];
   onSelectedTagsChanged: (newTags: string[]) => void;
+  /** Enables excluding tags and choosing whether any or all included tags must match. */
+  matchAndExclude?: {
+    excludedTags: string[];
+    tagsMatch: TagsMatch;
+    onChange: (selection: TagsSelection) => void;
+  };
 }
+
+const toOptions = (
+  sortedTags: string[],
+  selectedTags: string[],
+  excludedTags: string[] = []
+): EuiSelectableOption[] => {
+  const selected = new Set(selectedTags);
+  const excluded = new Set(excludedTags);
+  return sortedTags.map((label) => ({
+    label,
+    checked: selected.has(label) ? 'on' : excluded.has(label) ? 'off' : undefined,
+  }));
+};
 
 /**
  * Popover for selecting tags to filter on
@@ -37,39 +65,41 @@ const TagsFilterPopoverComponent = ({
   tags,
   selectedTags,
   onSelectedTagsChanged,
+  matchAndExclude,
 }: TagsFilterPopoverProps) => {
+  const excludedTags = matchAndExclude?.excludedTags;
   const sortedTags = useMemo(
-    () => caseInsensitiveSort(Array.from(new Set([...tags, ...selectedTags]))),
-    [selectedTags, tags]
+    () =>
+      caseInsensitiveSort(Array.from(new Set([...tags, ...selectedTags, ...(excludedTags ?? [])]))),
+    [selectedTags, excludedTags, tags]
   );
   const { euiTheme } = useEuiTheme();
   const [isTagPopoverOpen, setIsTagPopoverOpen] = useState(false);
-  const [selectableOptions, setSelectableOptions] = useState<EuiSelectableOption[]>(() => {
-    const selectedTagsSet = new Set(selectedTags);
-
-    return sortedTags.map((label) => ({
-      label,
-      checked: selectedTagsSet.has(label) ? 'on' : undefined,
-    }));
-  });
+  const [selectableOptions, setSelectableOptions] = useState<EuiSelectableOption[]>(() =>
+    toOptions(sortedTags, selectedTags, excludedTags)
+  );
   const handleSelectableOptionsChange = (
     newOptions: EuiSelectableOption[],
     _: unknown,
     changedOption: EuiSelectableOption
   ) => {
     setSelectableOptions(newOptions);
-    toggleSelectedGroup(changedOption.label, selectedTags, onSelectedTagsChanged);
+    if (!matchAndExclude) {
+      toggleSelectedGroup(changedOption.label, selectedTags, onSelectedTagsChanged);
+      return;
+    }
+    matchAndExclude.onChange({
+      tags: newOptions.filter(({ checked }) => checked === 'on').map(({ label }) => label),
+      excludedTags: newOptions.filter(({ checked }) => checked === 'off').map(({ label }) => label),
+      tagsMatch: matchAndExclude.tagsMatch,
+    });
   };
 
   useEffect(() => {
-    const selectedTagsSet = new Set(selectedTags);
-    const newSelectableOptions: EuiSelectableOption[] = sortedTags.map((label) => ({
-      label,
-      checked: selectedTagsSet.has(label) ? 'on' : undefined,
-    }));
+    setSelectableOptions(toOptions(sortedTags, selectedTags, excludedTags));
+  }, [sortedTags, selectedTags, excludedTags]);
 
-    setSelectableOptions(newSelectableOptions);
-  }, [sortedTags, selectedTags]);
+  const activeFilters = selectedTags.length + (excludedTags?.length ?? 0);
 
   const triggerButton = (
     <EuiFilterButton
@@ -78,8 +108,8 @@ const TagsFilterPopoverComponent = ({
       onClick={() => setIsTagPopoverOpen(!isTagPopoverOpen)}
       numFilters={tags.length}
       isSelected={isTagPopoverOpen}
-      hasActiveFilters={selectedTags.length > 0}
-      numActiveFilters={selectedTags.length}
+      hasActiveFilters={activeFilters > 0}
+      numActiveFilters={activeFilters}
       data-test-subj="tags-filter-popover-button"
     >
       {i18n.TAGS}
@@ -110,6 +140,7 @@ const TagsFilterPopoverComponent = ({
         emptyMessage={i18n.NO_TAGS_AVAILABLE}
         noMatchesMessage={i18n.NO_TAGS_AVAILABLE}
         listProps={{ paddingSize: 'none' }}
+        allowExclusions={matchAndExclude != null}
       >
         {(list, search) => (
           <div
@@ -119,6 +150,28 @@ const TagsFilterPopoverComponent = ({
             }}
           >
             <EuiFlexGroup direction="column" gutterSize="s" responsive={false}>
+              {matchAndExclude && selectedTags.length > 1 && (
+                <EuiFlexItem grow={false}>
+                  <EuiButtonGroup
+                    legend={i18n.TAGS_MATCH_LEGEND}
+                    buttonSize="compressed"
+                    isFullWidth
+                    idSelected={matchAndExclude.tagsMatch}
+                    options={[
+                      { id: 'any', label: i18n.TAGS_MATCH_ANY },
+                      { id: 'all', label: i18n.TAGS_MATCH_ALL },
+                    ]}
+                    onChange={(id) =>
+                      matchAndExclude.onChange({
+                        tags: selectedTags,
+                        excludedTags: excludedTags ?? [],
+                        tagsMatch: id === 'any' ? 'any' : 'all',
+                      })
+                    }
+                    data-test-subj="tags-filter-match"
+                  />
+                </EuiFlexItem>
+              )}
               <EuiFlexItem grow={false}>{search}</EuiFlexItem>
               <EuiFlexItem>{list}</EuiFlexItem>
             </EuiFlexGroup>

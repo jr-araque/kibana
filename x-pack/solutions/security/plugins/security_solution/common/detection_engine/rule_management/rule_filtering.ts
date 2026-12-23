@@ -33,6 +33,8 @@ interface RulesFilterOptions {
   showElasticRules: boolean;
   enabled: boolean;
   tags: string[];
+  tagsMatch: 'any' | 'all';
+  excludedTags: string[];
   excludeRuleTypes: Type[];
   ruleExecutionStatus: RuleExecutionStatus;
   customizationStatus: RuleCustomizationStatus;
@@ -53,6 +55,8 @@ export function convertRulesFilterToKQL({
   showElasticRules,
   enabled,
   tags,
+  tagsMatch,
+  excludedTags,
   excludeRuleTypes = [],
   ruleExecutionStatus,
   customizationStatus,
@@ -76,9 +80,7 @@ export function convertRulesFilterToKQL({
     kql.push(enabled ? KQL_FILTER_ENABLED_RULES : KQL_FILTER_DISABLED_RULES);
   }
 
-  if (tags?.length) {
-    kql.push(convertRuleTagsToKQL(tags));
-  }
+  kql.push(...convertTagsSelectionToKQL(tags, tagsMatch, excludedTags));
 
   if (excludeRuleTypes.length) {
     kql.push(`NOT ${convertRuleTypesToKQL(excludeRuleTypes)}`);
@@ -147,8 +149,18 @@ export function convertRuleSearchTermToKQL(searchTerm: string): string {
   return [ruleNameCondition].concat(searchableConditions).join(' OR ');
 }
 
-export function convertRuleTagsToKQL(tags: string[]): string {
-  return `${TAGS_FIELD}:(${tags.map(prepareKQLStringParam).join(' AND ')})`;
+/** Included tags join with AND unless `tagsMatch` is `any`. Any excluded tag vetoes a match. */
+const convertTagsSelectionToKQL = (
+  tags: string[] = [],
+  tagsMatch: RulesFilterOptions['tagsMatch'] = 'all',
+  excludedTags: string[] = []
+): string[] => [
+  ...(tags.length ? [convertRuleTagsToKQL(tags, tagsMatch === 'any' ? 'OR' : 'AND')] : []),
+  ...(excludedTags.length ? [`NOT ${convertRuleTagsToKQL(excludedTags, 'OR')}`] : []),
+];
+
+export function convertRuleTagsToKQL(tags: string[], join: 'AND' | 'OR' = 'AND'): string {
+  return `${TAGS_FIELD}:(${tags.map(prepareKQLStringParam).join(` ${join} `)})`;
 }
 
 export function convertRuleTypesToKQL(ruleTypes: Type[]): string {

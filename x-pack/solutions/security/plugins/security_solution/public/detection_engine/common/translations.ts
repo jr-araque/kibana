@@ -923,6 +923,27 @@ export const TAGS = i18n.translate(
   }
 );
 
+export const TAGS_MATCH_LEGEND = i18n.translate(
+  'xpack.securitySolution.detectionEngine.rules.allRules.filters.tagsMatchLegend',
+  {
+    defaultMessage: 'Match tags',
+  }
+);
+
+export const TAGS_MATCH_ANY = i18n.translate(
+  'xpack.securitySolution.detectionEngine.rules.allRules.filters.tagsMatchAny',
+  {
+    defaultMessage: 'Any tag',
+  }
+);
+
+export const TAGS_MATCH_ALL = i18n.translate(
+  'xpack.securitySolution.detectionEngine.rules.allRules.filters.tagsMatchAll',
+  {
+    defaultMessage: 'All tags',
+  }
+);
+
 export const SEARCH_TAGS = i18n.translate(
   'xpack.securitySolution.detectionEngine.rules.allRules.filters.searchTagsPlaceholder',
   {

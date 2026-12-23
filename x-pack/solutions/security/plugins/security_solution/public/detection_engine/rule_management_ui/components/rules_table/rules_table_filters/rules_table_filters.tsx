@@ -7,7 +7,7 @@
 
 import { EuiFilterButton, EuiFilterGroup, EuiFlexGroup, EuiFlexItem } from '@elastic/eui';
 import { isEqual } from 'lodash/fp';
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import type { GapFillStatus } from '@kbn/alerting-plugin/common';
 import styled from 'styled-components';
 import { useRuleManagementFilters } from '../../../../rule_management/logic/use_rule_management_filters';
@@ -49,6 +49,8 @@ const RulesTableFiltersComponent = ({ selectedTab }: RulesTableFiltersProps) => 
     showCustomRules,
     showElasticRules,
     tags: selectedTags,
+    excludedTags,
+    tagsMatch,
     enabled,
     ruleExecutionStatus: selectedRuleExecutionStatus,
     gapFillStatuses,
@@ -92,6 +94,23 @@ const RulesTableFiltersComponent = ({ selectedTab }: RulesTableFiltersProps) => 
     [selectedTags, setFilterOptions, startTransaction]
   );
 
+  // shortcut: tagsMatch and excludedTags are not in the saved table state, so a reload drops them. Add them to rules_table_saved_state.ts before shipping.
+  const tagsMatchAndExclude = useMemo(
+    () => ({
+      excludedTags: excludedTags ?? [],
+      tagsMatch: tagsMatch ?? ('all' as const),
+      onChange: (selection: {
+        tags: string[];
+        excludedTags: string[];
+        tagsMatch: 'any' | 'all';
+      }) => {
+        startTransaction({ name: RULES_TABLE_ACTIONS.FILTER });
+        setFilterOptions(selection);
+      },
+    }),
+    [excludedTags, tagsMatch, setFilterOptions, startTransaction]
+  );
+
   const handleSelectedExecutionStatus = useCallback(
     (newExecutionStatus?: RuleExecutionStatus) => {
       if (newExecutionStatus !== selectedRuleExecutionStatus) {
@@ -122,6 +141,7 @@ const RulesTableFiltersComponent = ({ selectedTab }: RulesTableFiltersProps) => 
             onSelectedTagsChanged={handleSelectedTags}
             selectedTags={selectedTags}
             tags={allTags}
+            matchAndExclude={tagsMatchAndExclude}
             data-test-subj="allRulesTagPopover"
           />
         </EuiFilterGroup>
