@@ -20,6 +20,20 @@ import { findRules } from './find_rules';
 import { buildGranularRulesKql } from './build_granular_rules_kql';
 
 const DEFAULT_AGGREGATION_MAX_SIZE = 200;
+// shortcut: one terms request, cut off at 10,000 tags and reported in truncated_counts. Page with composite if real tag sets exceed it.
+const TAG_COUNTS_MAX_SIZE = 10_000;
+
+const getFacetSize = (category: GranularRulesFacetCategory): number =>
+  category === 'tags' ? TAG_COUNTS_MAX_SIZE : DEFAULT_AGGREGATION_MAX_SIZE;
+
+/** Categories that returned as many values as their bucket limit, so some values may be missing. */
+export const getTruncatedCategories = (
+  counts: FacetCounts | undefined,
+  categories: GranularRulesFacetCategory[]
+): GranularRulesFacetCategory[] =>
+  categories.filter(
+    (category) => Object.keys(counts?.[category] ?? {}).length >= getFacetSize(category)
+  );
 
 const FACET_AGG_ID_CHUNK_SIZE = 1024;
 export interface TermsAggBuckets {
@@ -54,7 +68,7 @@ export const buildAggregations = ({
     aggregations[`facet_${category}`] = {
       terms: {
         field: RULES_FACET_CATEGORY_TO_ATTRIBUTE[category],
-        size: DEFAULT_AGGREGATION_MAX_SIZE,
+        size: getFacetSize(category),
       },
     };
   }
@@ -168,8 +182,11 @@ export const splitCountCategories = (
   const ownSelection: OwnSelectionCount[] = [];
   for (const category of categories) {
     const key = COUNT_CATEGORY_FILTER[category];
-    const selection = key && filter?.mode === 'filters' ? filter.filters[key] : undefined;
-    if (key && (selection?.include?.length || selection?.exclude?.length)) {
+    const filters = filter?.mode === 'filters' ? filter.filters : undefined;
+    const selection = key ? filters?.[key] : undefined;
+    // With match all, adding a tag narrows the list, so tag counts follow the selection.
+    const followsSelection = category === 'tags' && filters?.tags?.match === 'all';
+    if (key && !followsSelection && (selection?.include?.length || selection?.exclude?.length)) {
       ownSelection.push({ category, key });
     } else {
       listing.push(category);

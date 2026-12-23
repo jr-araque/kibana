@@ -148,6 +148,13 @@ paths:
                       $ref: '#/components/schemas/SearchRulesSearchAfterItem'
                   counts:
                     $ref: '../granular_rules/granular_rules_contract.schema.yaml#/components/schemas/FacetCounts'
+                  truncated_counts:
+                    type: array
+                    description: |
+                      Count categories that reached their value limit, so some values are missing from `counts`.
+                      Tags return up to 10,000 values. Other categories return up to 200.
+                    items:
+                      $ref: '../granular_rules/granular_rules_contract.schema.yaml#/components/schemas/GranularRulesFacetCategory'
                 required:
                   - page
                   - perPage

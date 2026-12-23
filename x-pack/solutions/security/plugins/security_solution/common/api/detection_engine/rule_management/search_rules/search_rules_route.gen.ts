@@ -21,6 +21,7 @@ import {
   SearchRulesAggregations,
   GranularRulesSearch,
   FacetCounts,
+  GranularRulesFacetCategory,
 } from '../granular_rules/granular_rules_contract.gen';
 import { FindRulesSortField } from '../find_rules/find_rules_route.gen';
 import { SortOrder } from '../../model/sorting.gen';
@@ -152,6 +153,17 @@ at or past the default 10,000-result max) or the request used `search_after`.
           'Sort values of the last hit on this page, for use as `search_after` on the next\nrequest. Only included when deep pagination applies (offset\nat or past the default 10,000-result max) or the request used `search_after`.\n'
         ),
       counts: FacetCounts.optional(),
+      /**
+      * Count categories that reached their value limit, so some values are missing from `counts`.
+Tags return up to 10,000 values. Other categories return up to 200.
+
+      */
+      truncated_counts: z
+        .array(GranularRulesFacetCategory)
+        .optional()
+        .describe(
+          'Count categories that reached their value limit, so some values are missing from `counts`.\nTags return up to 10,000 values. Other categories return up to 200.\n'
+        ),
     })
     .strict()
 );

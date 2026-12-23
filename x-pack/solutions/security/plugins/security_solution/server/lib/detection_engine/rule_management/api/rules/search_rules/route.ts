@@ -24,6 +24,7 @@ import {
   buildAggregations,
   expandRawAggregationResult,
   fetchOwnSelectionCounts,
+  getTruncatedCategories,
   splitCountCategories,
 } from '../../../logic/search/granular_facet_aggregations';
 import { buildSiemResponse } from '../../../../routes/utils';
@@ -161,6 +162,8 @@ export const searchRulesRoute = (router: SecuritySolutionPluginRouter, _logger: 
               ? { ...listingCounts, ...ownSelectionCounts }
               : undefined;
 
+          const truncatedCounts = getTruncatedCategories(counts, aggregations?.counts ?? []);
+
           const transformedRules = transformFindAlerts(
             rules,
             hasGapFilters && warnings.length > 0 ? warnings : undefined
@@ -169,6 +172,7 @@ export const searchRulesRoute = (router: SecuritySolutionPluginRouter, _logger: 
           const responseBody: SearchRulesResponse = {
             ...transformedRules,
             ...(counts ? { counts } : {}),
+            ...(truncatedCounts.length > 0 ? { truncated_counts: truncatedCounts } : {}),
             ...(shouldUseSearchAfter ? { search_after: rules.searchAfter } : {}),
           };
 

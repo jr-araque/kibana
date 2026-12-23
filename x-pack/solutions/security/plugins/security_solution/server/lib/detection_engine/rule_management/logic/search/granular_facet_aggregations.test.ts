@@ -39,10 +39,14 @@ describe('buildAggregations', () => {
     });
   });
 
-  it('includes the default size on every terms aggregation', () => {
-    const aggs = buildAggregations({ categories: ['tags'] }) as Record<string, unknown>;
+  it('returns up to 10,000 tags and 200 values for the other categories', () => {
+    const aggs = buildAggregations({ categories: ['tags', 'severity'] }) as Record<
+      string,
+      { terms: { size: number } }
+    >;
 
-    expect((aggs.facet_tags as { terms: { size: number } }).terms.size).toBe(200);
+    expect(aggs.facet_tags.terms.size).toBe(10000);
+    expect(aggs.facet_severity.terms.size).toBe(200);
   });
 });
 

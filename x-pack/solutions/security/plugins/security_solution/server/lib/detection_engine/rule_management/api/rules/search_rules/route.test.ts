@@ -268,6 +268,47 @@ describe('search rules route', () => {
     expect(enabledCount).toContain('alert.attributes.tags: ("one")');
   });
 
+  it('counts tags with their own selection when they must all match', async () => {
+    clients.rulesClient.find.mockResolvedValue(getFindResultWithSingleHit());
+    const request = requestMock.create({
+      method: 'post',
+      path: RULE_MANAGEMENT_RULES_URL_SEARCH,
+      body: {
+        per_page: 1,
+        filter: { mode: 'filters', filters: { tags: { include: ['one', 'two'], match: 'all' } } },
+        aggregations: { counts: ['tags'] },
+      },
+    });
+
+    const response = await server.inject(request, requestContextMock.convertContext(context));
+
+    expect(response.status).toBe(200);
+    expect(clients.rulesClient.find).toHaveBeenCalledTimes(1);
+    expect(clients.rulesClient.find.mock.calls[0][0]?.options?.aggs).toHaveProperty('facet_tags');
+  });
+
+  it('reports categories whose counts reached the bucket limit', async () => {
+    const buckets = (size: number) =>
+      Array.from({ length: size }, (_, i) => ({ key: `v${i}`, doc_count: 1 }));
+    clients.rulesClient.find.mockResolvedValue({
+      ...getFindResultWithSingleHit(),
+      aggregations: {
+        facet_tags: { buckets: buckets(10000) },
+        facet_type: { buckets: buckets(3) },
+      },
+    });
+    const request = requestMock.create({
+      method: 'post',
+      path: RULE_MANAGEMENT_RULES_URL_SEARCH,
+      body: { per_page: 1, aggregations: { counts: ['tags', 'type'] } },
+    });
+
+    const response = await server.inject(request, requestContextMock.convertContext(context));
+
+    expect(response.status).toBe(200);
+    expect(response.body.truncated_counts).toEqual(['tags']);
+  });
+
   it.each([
     ['severity', { severity: { include: ['high'] } }, 'alert.attributes.params.severity'],
     ['type', { type: { include: ['eql'] } }, 'alert.attributes.params.type'],
