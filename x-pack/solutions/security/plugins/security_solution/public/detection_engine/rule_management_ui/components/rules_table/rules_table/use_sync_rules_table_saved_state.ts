@@ -27,7 +27,7 @@ import {
 /** Saves the tag match mode and exclusions only when they differ from the defaults. */
 const tagOptionsToSave = ({ excludedTags, tagsMatch }: FilterOptions): RulesTableSavedFilter => ({
   ...(excludedTags?.length ? { excludedTags } : {}),
-  ...(tagsMatch ? { tagsMatch } : {}),
+  ...(tagsMatch === 'all' ? { tagsMatch } : {}),
 });
 
 export function useSyncRulesTableSavedState(): void {

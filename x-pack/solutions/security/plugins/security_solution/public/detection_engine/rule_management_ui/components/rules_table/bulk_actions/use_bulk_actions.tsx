@@ -20,7 +20,6 @@ import {
 import type { TimeRange } from '../../../../rule_gaps/types';
 import { useKibana } from '../../../../../common/lib/kibana';
 import { useUserPrivileges } from '../../../../../common/components/user_privileges';
-import { convertRulesFilterToKQL } from '../../../../../../common/detection_engine/rule_management/rule_filtering';
 import { DuplicateOptions } from '../../../../../../common/detection_engine/rule_management/constants';
 import { getGapRange } from '../../../../rule_gaps/api/hooks/utils';
 import { defaultRangeValue } from '../../../../rule_gaps/constants';
@@ -50,7 +49,7 @@ import type { BulkActionForConfirmation, DryRunResult } from './types';
 import type { ExecuteBulkActionsDryRun } from './use_bulk_actions_dry_run';
 import { computeDryRunEditPayload } from './utils/compute_dry_run_edit_payload';
 import { transformExportDetailsToDryRunResult } from './utils/dry_run_result';
-import { prepareSearchParams } from './utils/prepare_search_params';
+import { prepareSearchParams, toBulkQuery } from './utils/prepare_search_params';
 import { useGapAutoFillSchedulerContext } from '../../../../rule_gaps/context/gap_auto_fill_scheduler_context';
 import { ManualRuleRunEventTypes } from '../../../../../common/lib/telemetry';
 import { useUpsellingMessage } from '../../../../../common/hooks/use_upselling';
@@ -59,6 +58,8 @@ import { MINIMUM_LICENSE_FOR_SUPPRESSION } from '../../../../../../common/detect
 
 interface UseBulkActionsArgs {
   filterOptions: FilterOptions;
+  /** Select all with named filters instead of KQL. */
+  namedFilters: boolean;
   confirmDeletion: () => Promise<boolean>;
   showBulkActionConfirmation: (
     result: DryRunResult | undefined,
@@ -77,6 +78,7 @@ interface UseBulkActionsArgs {
 
 export const useBulkActions = ({
   filterOptions,
+  namedFilters,
   confirmDeletion,
   showBulkActionConfirmation,
   showBulkDuplicateConfirmation,
@@ -92,7 +94,6 @@ export const useBulkActions = ({
   const rulesTableContext = useRulesTableContext();
   const hasActionsPrivileges = useHasActionsPrivileges();
   const toasts = useAppToasts();
-  const kql = convertRulesFilterToKQL(filterOptions);
   const { startTransaction } = useStartTransaction();
   const { executeBulkAction } = useExecuteBulkAction();
   const { bulkExport } = useBulkExport();
@@ -119,14 +120,14 @@ export const useBulkActions = ({
       : undefined;
 
     return {
-      query: kql,
+      ...toBulkQuery(filterOptions, namedFilters),
       ...(gapRange && { gapRange }),
       ...(filterOptions?.gapFillStatuses?.length && {
         gapFillStatuses: filterOptions.gapFillStatuses,
       }),
       ...(activeSchedulerId && { schedulerId: activeSchedulerId }),
     };
-  }, [kql, filterOptions, activeSchedulerId]);
+  }, [filterOptions, namedFilters, activeSchedulerId]);
 
   const alertSuppressionUpsellingMessage = useUpsellingMessage('alert_suppression_rule_form');
   const license = useLicense();
@@ -483,6 +484,7 @@ export const useBulkActions = ({
             ...(isAllSelected
               ? {
                   filterOptions,
+                  namedFilters,
                   gapRange: globalQuery.gapRange,
                   gapFillStatuses: filterOptions.gapFillStatuses,
                   schedulerId: activeSchedulerId,
@@ -809,6 +811,7 @@ export const useBulkActions = ({
       showBulkFillRuleGapsRuleLimitError,
       completeBulkEditForm,
       filterOptions,
+      namedFilters,
       activeSchedulerId,
     ]
   );

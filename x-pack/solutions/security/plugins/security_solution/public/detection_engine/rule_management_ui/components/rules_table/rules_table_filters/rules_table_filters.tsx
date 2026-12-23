@@ -97,7 +97,7 @@ const RulesTableFiltersComponent = ({ selectedTab }: RulesTableFiltersProps) => 
   const tagsMatchAndExclude = useMemo(
     () => ({
       excludedTags: excludedTags ?? [],
-      tagsMatch: tagsMatch ?? ('all' as const),
+      tagsMatch: tagsMatch ?? ('any' as const),
       onChange: (selection: {
         tags: string[];
         excludedTags: string[];

@@ -10,6 +10,8 @@ import { convertRulesFilterToKQL } from '../../../../../../../common/detection_e
 import type { QueryOrIds } from '../../../../../rule_management/logic';
 import type { DryRunResult } from '../types';
 import type { FilterOptions } from '../../../../../rule_management/logic/types';
+import type { NamedRulesQuery } from '../../../../../rule_management/logic/to_named_rules_query';
+import { toNamedRulesQuery } from '../../../../../rule_management/logic/to_named_rules_query';
 
 import { BulkActionsDryRunErrCodeEnum } from '../../../../../../../common/api/detection_engine';
 
@@ -17,11 +19,26 @@ type PrepareSearchFilterProps =
   | { selectedRuleIds: string[]; dryRunResult?: DryRunResult }
   | {
       filterOptions: FilterOptions;
+      /** Select rules with named filters instead of KQL. */
+      namedFilters?: boolean;
       gapRange?: { start: string; end: string };
       gapFillStatuses?: GapFillStatus[];
       schedulerId?: string;
       dryRunResult?: DryRunResult;
     };
+
+/** Selects the rules matching `filterOptions`, with named filters or with KQL. */
+export const toBulkQuery = (
+  filterOptions: FilterOptions,
+  namedFilters = false
+): { query: string } | NamedRulesQuery => {
+  if (!namedFilters) {
+    return { query: convertRulesFilterToKQL(filterOptions) };
+  }
+  const named = toNamedRulesQuery(filterOptions);
+  // An empty KQL query selects every rule. Named filters have no empty form.
+  return named.filter || named.search ? named : { query: '' };
+};
 
 /**
  * helper methods to prepare search params for bulk actions based on results of previous dry run
@@ -79,7 +96,7 @@ export const prepareSearchParams = ({
   });
 
   return {
-    query: convertRulesFilterToKQL(modifiedFilterOptions),
+    ...toBulkQuery(modifiedFilterOptions, props.namedFilters),
     ...(props.gapRange ? { gapRange: props.gapRange } : {}),
     ...(props.gapFillStatuses?.length ? { gapFillStatuses: props.gapFillStatuses } : {}),
     ...(props.schedulerId ? { schedulerId: props.schedulerId } : {}),

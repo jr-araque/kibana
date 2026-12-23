@@ -357,7 +357,7 @@ const TagFacet = ({ availableTags, counts, filterTerm }: TagFacetProps) => {
             legend={translations.TAGS_MATCH_LEGEND}
             buttonSize="compressed"
             isFullWidth
-            idSelected={tagsMatch ?? 'all'}
+            idSelected={tagsMatch ?? 'any'}
             options={[
               { id: 'any', label: translations.TAGS_MATCH_ANY },
               { id: 'all', label: translations.TAGS_MATCH_ALL },

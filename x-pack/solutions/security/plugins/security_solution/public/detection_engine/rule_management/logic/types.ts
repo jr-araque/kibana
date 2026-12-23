@@ -109,7 +109,7 @@ export interface FilterOptions {
   showCustomRules: boolean;
   showElasticRules: boolean;
   tags: string[];
-  /** How included tags combine. Undefined means all, the table's original behavior. */
+  /** How included tags combine. Undefined means any, the same default as the rules API. */
   tagsMatch?: 'any' | 'all';
   excludedTags?: string[];
   excludeRuleTypes?: Type[];

@@ -104,6 +104,7 @@ import type {
 } from '../logic/types';
 import type { RuleBootstrapResults } from '../../../../common/api/detection_engine/prebuilt_rules/bootstrap_ease_rules/bootstrap_ease_rules.gen';
 import { defaultRangeValue } from '../../rule_gaps/constants';
+import type { NamedRulesQuery } from '../logic/to_named_rules_query';
 
 /**
  * Create provided Rule
@@ -497,15 +498,16 @@ export interface BulkActionErrorResponse {
   attributes?: BulkActionAttributes;
 }
 
+interface BulkGapParams {
+  gapRange?: { start: string; end: string };
+  gapFillStatuses?: GapFillStatus[];
+  schedulerId?: string;
+}
+
 export type QueryOrIds =
-  | {
-      query: string;
-      ids?: undefined;
-      gapRange?: { start: string; end: string };
-      gapFillStatuses?: GapFillStatus[];
-      schedulerId?: string;
-    }
-  | { query?: undefined; ids: string[] };
+  | ({ query: string; ids?: undefined; filter?: undefined; search?: undefined } & BulkGapParams)
+  | ({ query?: undefined; ids?: undefined } & NamedRulesQuery & BulkGapParams)
+  | { query?: undefined; ids: string[]; filter?: undefined; search?: undefined };
 
 type PlainBulkAction = {
   type: Exclude<
@@ -566,6 +568,8 @@ export async function performBulkAction({
     action: bulkAction.type,
     query: bulkAction.query,
     ids: bulkAction.ids,
+    filter: bulkAction.filter,
+    search: bulkAction.search,
     edit: bulkAction.type === BulkActionTypeEnum.edit ? bulkAction.editPayload : undefined,
     duplicate:
       bulkAction.type === BulkActionTypeEnum.duplicate ? bulkAction.duplicatePayload : undefined,
@@ -603,6 +607,8 @@ export async function bulkExportRules(queryOrIds: QueryOrIds): Promise<BulkExpor
     action: BulkActionTypeEnum.export,
     query: queryOrIds.query,
     ids: queryOrIds.ids,
+    filter: queryOrIds.filter,
+    search: queryOrIds.search,
   };
 
   return KibanaServices.get().http.fetch<BulkExportResponse>(DETECTION_ENGINE_RULES_BULK_ACTION, {

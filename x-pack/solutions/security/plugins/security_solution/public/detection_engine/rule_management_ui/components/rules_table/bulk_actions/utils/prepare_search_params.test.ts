@@ -10,7 +10,7 @@ import type { FilterOptions } from '../../../../../rule_management/logic/types';
 
 import { convertRulesFilterToKQL } from '../../../../../../../common/detection_engine/rule_management/rule_filtering';
 
-import { prepareSearchParams } from './prepare_search_params';
+import { prepareSearchParams, toBulkQuery } from './prepare_search_params';
 import { BulkActionsDryRunErrCodeEnum } from '../../../../../../../common/api/detection_engine';
 
 jest.mock('../../../../../../../common/detection_engine/rule_management/rule_filtering', () => ({
@@ -210,5 +210,44 @@ describe('prepareSearchParams', () => {
     const result = prepareSearchParams({ dryRunResult, filterOptions });
 
     expect(result).toEqual({ query: expect.any(String) });
+  });
+});
+
+describe('toBulkQuery', () => {
+  const noFilters: FilterOptions = {
+    filter: '',
+    tags: [],
+    showCustomRules: false,
+    showElasticRules: false,
+  };
+
+  test('selects every rule with an empty query when no named filter applies', () => {
+    expect(toBulkQuery(noFilters, true)).toEqual({ query: '' });
+  });
+
+  test('sends named filters and search instead of KQL', () => {
+    expect(toBulkQuery({ ...noFilters, filter: 'abc', enabled: true }, true)).toEqual({
+      filter: { mode: 'filters', filters: { state: { include: ['enabled'] } } },
+      search: { term: 'abc', mode: 'legacy' },
+    });
+  });
+
+  test('retries a dry run failure with a named type exclusion', () => {
+    const result = prepareSearchParams({
+      filterOptions: noFilters,
+      namedFilters: true,
+      dryRunResult: {
+        ruleErrors: [
+          {
+            message: 'ml',
+            ruleIds: ['a'],
+            errorCode: BulkActionsDryRunErrCodeEnum.MACHINE_LEARNING_AUTH,
+          },
+        ],
+      },
+    });
+    expect(result).toEqual({
+      filter: { mode: 'filters', filters: { type: { exclude: ['machine_learning'] } } },
+    });
   });
 });

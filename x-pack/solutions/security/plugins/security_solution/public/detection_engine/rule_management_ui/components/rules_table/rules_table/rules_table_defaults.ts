@@ -21,7 +21,7 @@ export const DEFAULT_FILTER_OPTIONS: FilterOptions = {
   filter: '',
   tags: [],
   excludedTags: undefined,
-  tagsMatch: undefined,
+  tagsMatch: 'any',
   showCustomRules: false,
   showElasticRules: false,
   enabled: undefined,

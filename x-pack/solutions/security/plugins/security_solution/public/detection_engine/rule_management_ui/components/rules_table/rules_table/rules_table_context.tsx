@@ -37,7 +37,7 @@ import type {
 } from '../../../../rule_management/logic/types';
 import type { WarningSchema } from '../../../../../../common/api/detection_engine';
 import { useFindRules } from '../../../../rule_management/logic/use_find_rules';
-import { RULES_TABLE_STATE_STORAGE_KEY } from '../constants';
+import { AllRulesTabs, RULES_TABLE_STATE_STORAGE_KEY } from '../constants';
 import {
   DEFAULT_FILTER_OPTIONS,
   DEFAULT_PAGE,
@@ -50,6 +50,7 @@ import { RuleSource } from './rules_table_saved_state';
 import { useRulesTableSavedState } from './use_rules_table_saved_state';
 import { defaultRangeValue } from '../../../../rule_gaps/constants';
 import { getGapRange } from '../../../../rule_gaps/api/hooks/utils';
+import { toNamedRulesQuery } from '../../../../rule_management/logic/to_named_rules_query';
 
 interface RulesSnoozeSettings {
   /**
@@ -67,11 +68,20 @@ interface RulesSnoozeSettings {
   isError: boolean;
 }
 
+const toKqlRulesQuery = (filterOptions: FilterOptions) => {
+  const term = convertRulesFilterToKQL({ ...filterOptions, filter: '' });
+  const searchTerm = filterOptions.filter.trim();
+  return {
+    ...(term !== '' && { filter: { term, mode: 'KQL' as const } }),
+    ...(searchTerm !== '' && { search: { term: searchTerm, mode: 'legacy' as const } }),
+  };
+};
+
 const savedTagFilterOptions = (
   savedFilter?: RulesTableSavedFilter
 ): Pick<FilterOptions, 'excludedTags' | 'tagsMatch'> => ({
   excludedTags: savedFilter?.excludedTags?.length ? savedFilter.excludedTags : undefined,
-  tagsMatch: savedFilter?.tagsMatch,
+  tagsMatch: savedFilter?.tagsMatch ?? DEFAULT_FILTER_OPTIONS.tagsMatch,
 });
 
 export interface RulesTableState {
@@ -267,21 +277,20 @@ export const RulesTableContextProvider = ({ children }: RulesTableContextProvide
   const pagination = useMemo(() => ({ page, perPage }), [page, perPage]);
 
   const findRulesQueryArgs = useMemo(() => {
-    const searchTerm = filterOptions.filter?.trim();
-    const structuredKql = convertRulesFilterToKQL({
-      ...getFilterOptionsForTab(filterOptions, tabName),
-      filter: '',
-    });
+    // shortcut: Rule Monitoring still sends KQL. Move it to named filters with its gap parameters.
+    const selection =
+      tabName === AllRulesTabs.monitoring
+        ? toKqlRulesQuery(getFilterOptionsForTab(filterOptions, tabName))
+        : toNamedRulesQuery(filterOptions);
 
     const shouldApplyGaps = Boolean(filterOptions.gapFillStatuses?.length);
     const gapRange = shouldApplyGaps ? getGapRange(defaultRangeValue) : undefined;
 
     return {
-      ...(structuredKql !== '' ? { filter: { term: structuredKql, mode: 'KQL' as const } } : {}),
+      ...selection,
       sort_field: sortingOptions.field,
       sort_order: sortingOptions.order,
       pagination,
-      ...(searchTerm !== '' ? { search: { term: searchTerm, mode: 'legacy' as const } } : {}),
       ...(shouldApplyGaps ? { gap_fill_statuses: filterOptions.gapFillStatuses } : {}),
       ...(gapRange ? { gaps_range_start: gapRange.start, gaps_range_end: gapRange.end } : {}),
       ...(activeSchedulerId ? { gap_auto_fill_scheduler_id: activeSchedulerId } : {}),
