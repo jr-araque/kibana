@@ -5,16 +5,15 @@
  * 2.0.
  */
 
+import { partition } from 'lodash';
 import type {
   GranularRulesFilter,
   GranularRulesSearch,
   NamedRulesFilter,
-  RuleLastExecutionStatusOption,
   RuleSourceOption,
   RuleStateOption,
 } from '../../../../../../common/api/detection_engine/rule_management';
 import {
-  RuleLastExecutionStatusOptionEnum,
   RuleSourceOptionEnum,
   RuleStateOptionEnum,
 } from '../../../../../../common/api/detection_engine/rule_management';
@@ -22,13 +21,18 @@ import {
   ENABLED_FIELD,
   LAST_RUN_OUTCOME_FIELD,
   PARAMS_IMMUTABLE_FIELD,
+  PARAMS_RULE_ID_FIELD,
+  PARAMS_SEVERITY_FIELD,
+  PARAMS_TYPE_FIELD,
+  RULE_PARAMS_FIELDS,
   TAGS_FIELD,
 } from '../../../../../../common/detection_engine/rule_management/rule_fields';
 import { prepareKQLStringParam } from '../../../../../../common/utils/kql';
 import { convertRuleSearchTermToKQL } from '../../../../../../common/detection_engine/rule_management/rule_filtering';
 
 type NamedFilters = NamedRulesFilter['filters'];
-type OptionFilterKey = Exclude<keyof NamedFilters, 'tags'>;
+type ValueFilterKey = Exclude<keyof NamedFilters, 'tags'>;
+type ToClause = (values: string[], join?: 'AND' | 'OR') => string;
 
 interface Selection {
   include?: string[];
@@ -45,58 +49,64 @@ const RULE_SOURCE_VALUES: Record<RuleSourceOption, string> = {
   [RuleSourceOptionEnum.custom]: 'false',
 };
 
-const LAST_EXECUTION_STATUS_VALUES: Record<RuleLastExecutionStatusOption, string> = {
-  [RuleLastExecutionStatusOptionEnum.succeeded]: '"succeeded"',
-  [RuleLastExecutionStatusOptionEnum.warning]: '"warning"',
-  [RuleLastExecutionStatusOptionEnum.failed]: '"failed"',
+/** Matches `values` on `field`, mapping each through `kqlValues` or quoting it as a literal. */
+const matchField =
+  (field: string, kqlValues?: Record<string, string>): ToClause =>
+  (values, join = 'OR') =>
+    `${field}: (${values
+      .map((value) => kqlValues?.[value] ?? prepareKQLStringParam(value))
+      .join(` ${join} `)})`;
+
+const SUBTECHNIQUE_ID = /\.\d{3}$/;
+
+/** Techniques and sub-techniques live in different fields, so a mixed list ORs both. */
+const matchTechniques: ToClause = (ids) => {
+  const [subtechniques, techniques] = partition(ids, (id) => SUBTECHNIQUE_ID.test(id));
+  const clauses = [
+    ...(techniques.length ? [matchField(RULE_PARAMS_FIELDS.TECHNIQUE_ID)(techniques)] : []),
+    ...(subtechniques.length
+      ? [matchField(RULE_PARAMS_FIELDS.SUBTECHNIQUE_ID)(subtechniques)]
+      : []),
+  ];
+  return clauses.length > 1 ? `(${clauses.join(' OR ')})` : clauses[0];
 };
 
-/** Storage field and KQL value for each option of the single-value named filters. */
-const OPTION_FILTERS: Record<OptionFilterKey, { field: string; values: Record<string, string> }> = {
-  state: { field: ENABLED_FIELD, values: STATE_VALUES },
-  rule_source: { field: PARAMS_IMMUTABLE_FIELD, values: RULE_SOURCE_VALUES },
-  last_execution_status: { field: LAST_RUN_OUTCOME_FIELD, values: LAST_EXECUTION_STATUS_VALUES },
+/** KQL clause for each named filter other than tags. */
+const VALUE_FILTERS: Record<ValueFilterKey, ToClause> = {
+  state: matchField(ENABLED_FIELD, STATE_VALUES),
+  rule_source: matchField(PARAMS_IMMUTABLE_FIELD, RULE_SOURCE_VALUES),
+  last_execution_status: matchField(LAST_RUN_OUTCOME_FIELD),
+  severity: matchField(PARAMS_SEVERITY_FIELD),
+  type: matchField(PARAMS_TYPE_FIELD),
+  mitre_tactic: matchField(RULE_PARAMS_FIELDS.TACTIC_ID),
+  mitre_technique: matchTechniques,
+  rule_id: matchField(PARAMS_RULE_ID_FIELD),
 };
 
-const OPTION_FILTER_KEYS = Object.keys(OPTION_FILTERS) as OptionFilterKey[];
+const VALUE_FILTER_KEYS = Object.keys(VALUE_FILTERS) as ValueFilterKey[];
 
 /** `include` joins with `includeJoin`, and any excluded value vetoes a match. */
 const selectionToKql = (
-  field: string,
+  toClause: ToClause,
   { include, exclude }: Selection,
   includeJoin: 'AND' | 'OR' = 'OR'
 ): string[] => [
-  ...(include?.length ? [`${field}: (${include.join(` ${includeJoin} `)})`] : []),
-  ...(exclude?.length ? [`NOT ${field}: (${exclude.join(' OR ')})`] : []),
+  ...(include?.length ? [toClause(include, includeJoin)] : []),
+  ...(exclude?.length ? [`NOT ${toClause(exclude)}`] : []),
 ];
 
 const namedFiltersToKql = (filters: NamedFilters): string[] => {
-  const options = OPTION_FILTER_KEYS.flatMap((key) => {
+  const values = VALUE_FILTER_KEYS.flatMap((key) => {
     const selection = filters[key];
-    if (!selection) {
-      return [];
-    }
-    const { field, values } = OPTION_FILTERS[key];
-    const toKql = (selected?: string[]) => selected?.map((option) => values[option]);
-    return selectionToKql(field, {
-      include: toKql(selection.include),
-      exclude: toKql(selection.exclude),
-    });
+    return selection ? selectionToKql(VALUE_FILTERS[key], selection) : [];
   });
 
   const { tags } = filters;
   const tagConditions = tags
-    ? selectionToKql(
-        TAGS_FIELD,
-        {
-          include: tags.include?.map(prepareKQLStringParam),
-          exclude: tags.exclude?.map(prepareKQLStringParam),
-        },
-        tags.match === 'all' ? 'AND' : 'OR'
-      )
+    ? selectionToKql(matchField(TAGS_FIELD), tags, tags.match === 'all' ? 'AND' : 'OR')
     : [];
 
-  return [...options, ...tagConditions];
+  return [...values, ...tagConditions];
 };
 
 /**

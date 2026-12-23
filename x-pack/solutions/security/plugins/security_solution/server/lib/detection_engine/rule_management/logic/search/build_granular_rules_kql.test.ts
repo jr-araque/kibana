@@ -135,6 +135,51 @@ describe('buildGranularRulesKql', () => {
     ).toBe(expected);
   });
 
+  it.each([
+    [
+      { severity: { include: ['high', 'critical'] } },
+      'alert.attributes.params.severity: ("high" OR "critical")',
+    ],
+    [
+      { type: { exclude: ['machine_learning'] } },
+      'NOT alert.attributes.params.type: ("machine_learning")',
+    ],
+    [
+      { mitre_tactic: { include: ['TA0005', 'AML.TA0007'] } },
+      'alert.attributes.params.threat.tactic.id: ("TA0005" OR "AML.TA0007")',
+    ],
+    [
+      { mitre_technique: { include: ['T1059'] } },
+      'alert.attributes.params.threat.technique.id: ("T1059")',
+    ],
+    [
+      { mitre_technique: { include: ['T1059', 'T1059.001'] } },
+      '(alert.attributes.params.threat.technique.id: ("T1059") OR alert.attributes.params.threat.technique.subtechnique.id: ("T1059.001"))',
+    ],
+    [
+      { mitre_technique: { exclude: ['AML.T0024.002'] } },
+      'NOT alert.attributes.params.threat.technique.subtechnique.id: ("AML.T0024.002")',
+    ],
+    [{ rule_id: { include: ['a"b'] } }, 'alert.attributes.params.ruleId: ("a\\"b")'],
+  ])('translates value filters %j', (filters, expected) => {
+    expect(
+      buildGranularRulesKql({
+        filter: GranularRulesFilter.parse({ mode: 'filters', filters }),
+        search: undefined,
+      })
+    ).toBe(expected);
+  });
+
+  it.each([
+    { mitre_tactic: { include: ['Initial Access'] } },
+    { mitre_tactic: { include: ['T1059'] } },
+    { mitre_technique: { include: ['TA0001'] } },
+    { mitre_technique: { include: ['t1059'] } },
+    { type: { include: ['siem.queryRule'] } },
+  ])('rejects %j', (filters) => {
+    expect(GranularRulesFilter.safeParse({ mode: 'filters', filters }).success).toBe(false);
+  });
+
   it('rejects match on state because a rule has one state', () => {
     expect(
       GranularRulesFilter.safeParse({

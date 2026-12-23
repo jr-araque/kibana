@@ -8710,6 +8710,14 @@ components:
         - status
         - version
         - updated
+    MitreTacticId:
+      maxLength: 16
+      pattern: ^(AML\.)?TA\d{4}$
+      type: string
+    MitreTechniqueId:
+      maxLength: 16
+      pattern: ^(AML\.)?T\d{4}(\.\d{3})?$
+      type: string
     NamedRulesFilter:
       additionalProperties: false
       type: object
@@ -8740,6 +8748,72 @@ components:
                   maxItems: 3
                   minItems: 1
                   type: array
+            mitre_tactic:
+              additionalProperties: false
+              description: >
+                Match rules by MITRE tactic ID, from ATT&CK (`TA0001`) or ATLAS
+                (`AML.TA0000`). Included IDs combine with OR.
+
+                IDs are used instead of names because ATT&CK and ATLAS share
+                tactic names, and names change between framework versions.
+              type: object
+              properties:
+                exclude:
+                  items:
+                    $ref: '#/components/schemas/MitreTacticId'
+                  maxItems: 50
+                  minItems: 1
+                  type: array
+                include:
+                  items:
+                    $ref: '#/components/schemas/MitreTacticId'
+                  maxItems: 50
+                  minItems: 1
+                  type: array
+            mitre_technique:
+              additionalProperties: false
+              description: >
+                Match rules by MITRE technique or sub-technique ID, from ATT&CK
+                (`T1059`, `T1059.001`) or ATLAS (`AML.T0044`).
+
+                A technique ID matches rules mapped to that technique. A
+                sub-technique ID matches rules mapped to that sub-technique.
+                Included IDs combine with OR.
+              type: object
+              properties:
+                exclude:
+                  items:
+                    $ref: '#/components/schemas/MitreTechniqueId'
+                  maxItems: 50
+                  minItems: 1
+                  type: array
+                include:
+                  items:
+                    $ref: '#/components/schemas/MitreTechniqueId'
+                  maxItems: 50
+                  minItems: 1
+                  type: array
+            rule_id:
+              additionalProperties: false
+              description: Match rules by `rule_id`. Included IDs combine with OR.
+              type: object
+              properties:
+                exclude:
+                  items:
+                    maxLength: 256
+                    minLength: 1
+                    type: string
+                  maxItems: 100
+                  minItems: 1
+                  type: array
+                include:
+                  items:
+                    maxLength: 256
+                    minLength: 1
+                    type: string
+                  maxItems: 100
+                  minItems: 1
+                  type: array
             rule_source:
               additionalProperties: false
               description: Match Elastic (prebuilt) or custom rules. Included sources combine
@@ -8756,6 +8830,23 @@ components:
                   items:
                     $ref: '#/components/schemas/RuleSourceOption'
                   maxItems: 2
+                  minItems: 1
+                  type: array
+            severity:
+              additionalProperties: false
+              description: Match rules by severity. Included severities combine with OR.
+              type: object
+              properties:
+                exclude:
+                  items:
+                    $ref: '#/components/schemas/Severity'
+                  maxItems: 4
+                  minItems: 1
+                  type: array
+                include:
+                  items:
+                    $ref: '#/components/schemas/Severity'
+                  maxItems: 4
                   minItems: 1
                   type: array
             state:
@@ -8804,6 +8895,23 @@ components:
                     - all
                     - any
                   type: string
+            type:
+              additionalProperties: false
+              description: Match rules by rule type. Included types combine with OR.
+              type: object
+              properties:
+                exclude:
+                  items:
+                    $ref: '#/components/schemas/RuleTypeOption'
+                  maxItems: 8
+                  minItems: 1
+                  type: array
+                include:
+                  items:
+                    $ref: '#/components/schemas/RuleTypeOption'
+                  maxItems: 8
+                  minItems: 1
+                  type: array
         mode:
           enum:
             - filters
@@ -10804,6 +10912,17 @@ components:
       items:
         type: string
       type: array
+    RuleTypeOption:
+      enum:
+        - eql
+        - esql
+        - machine_learning
+        - new_terms
+        - query
+        - saved_query
+        - threat_match
+        - threshold
+      type: string
     RuleUpdateProps:
       anyOf:
         - $ref: '#/components/schemas/EqlRuleUpdateProps'

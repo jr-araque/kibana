@@ -16,6 +16,8 @@
 
 import { z, lazySchema } from '@kbn/zod/v4';
 
+import { Severity } from '../../model/rule_schema/common_attributes.gen';
+
 /**
   * Search mode for free-text search combined with `filter`.
 
@@ -74,6 +76,38 @@ export const RuleLastExecutionStatusOption = lazySchema(() =>
 export type RuleLastExecutionStatusOption = z.infer<typeof RuleLastExecutionStatusOption>;
 export type RuleLastExecutionStatusOptionEnum = typeof RuleLastExecutionStatusOption.enum;
 export const RuleLastExecutionStatusOptionEnum = RuleLastExecutionStatusOption.enum;
+
+export const RuleTypeOption = lazySchema(() =>
+  z.enum([
+    'eql',
+    'esql',
+    'machine_learning',
+    'new_terms',
+    'query',
+    'saved_query',
+    'threat_match',
+    'threshold',
+  ])
+);
+export type RuleTypeOption = z.infer<typeof RuleTypeOption>;
+export type RuleTypeOptionEnum = typeof RuleTypeOption.enum;
+export const RuleTypeOptionEnum = RuleTypeOption.enum;
+
+export const MitreTacticId = lazySchema(() =>
+  z
+    .string()
+    .max(16)
+    .regex(/^(AML\.)?TA\d{4}$/)
+);
+export type MitreTacticId = z.infer<typeof MitreTacticId>;
+
+export const MitreTechniqueId = lazySchema(() =>
+  z
+    .string()
+    .max(16)
+    .regex(/^(AML\.)?T\d{4}(\.\d{3})?$/)
+);
+export type MitreTechniqueId = z.infer<typeof MitreTechniqueId>;
 
 export const NamedRulesFilter = lazySchema(() =>
   z
@@ -141,6 +175,69 @@ export const NamedRulesFilter = lazySchema(() =>
             .strict()
             .optional()
             .describe('Match literal tags. Excluding any listed tag vetoes a match.'),
+          /**
+           * Match rules by severity. Included severities combine with OR.
+           */
+          severity: z
+            .object({
+              include: z.array(Severity).min(1).max(4).optional(),
+              exclude: z.array(Severity).min(1).max(4).optional(),
+            })
+            .strict()
+            .optional()
+            .describe('Match rules by severity. Included severities combine with OR.'),
+          /**
+           * Match rules by rule type. Included types combine with OR.
+           */
+          type: z
+            .object({
+              include: z.array(RuleTypeOption).min(1).max(8).optional(),
+              exclude: z.array(RuleTypeOption).min(1).max(8).optional(),
+            })
+            .strict()
+            .optional()
+            .describe('Match rules by rule type. Included types combine with OR.'),
+          /**
+      * Match rules by MITRE tactic ID, from ATT&CK (`TA0001`) or ATLAS (`AML.TA0000`). Included IDs combine with OR.
+IDs are used instead of names because ATT&CK and ATLAS share tactic names, and names change between framework versions.
+
+      */
+          mitre_tactic: z
+            .object({
+              include: z.array(MitreTacticId).min(1).max(50).optional(),
+              exclude: z.array(MitreTacticId).min(1).max(50).optional(),
+            })
+            .strict()
+            .optional()
+            .describe(
+              'Match rules by MITRE tactic ID, from ATT&CK (`TA0001`) or ATLAS (`AML.TA0000`). Included IDs combine with OR.\nIDs are used instead of names because ATT&CK and ATLAS share tactic names, and names change between framework versions.\n'
+            ),
+          /**
+      * Match rules by MITRE technique or sub-technique ID, from ATT&CK (`T1059`, `T1059.001`) or ATLAS (`AML.T0044`).
+A technique ID matches rules mapped to that technique. A sub-technique ID matches rules mapped to that sub-technique. Included IDs combine with OR.
+
+      */
+          mitre_technique: z
+            .object({
+              include: z.array(MitreTechniqueId).min(1).max(50).optional(),
+              exclude: z.array(MitreTechniqueId).min(1).max(50).optional(),
+            })
+            .strict()
+            .optional()
+            .describe(
+              'Match rules by MITRE technique or sub-technique ID, from ATT&CK (`T1059`, `T1059.001`) or ATLAS (`AML.T0044`).\nA technique ID matches rules mapped to that technique. A sub-technique ID matches rules mapped to that sub-technique. Included IDs combine with OR.\n'
+            ),
+          /**
+           * Match rules by `rule_id`. Included IDs combine with OR.
+           */
+          rule_id: z
+            .object({
+              include: z.array(z.string().min(1).max(256)).min(1).max(100).optional(),
+              exclude: z.array(z.string().min(1).max(256)).min(1).max(100).optional(),
+            })
+            .strict()
+            .optional()
+            .describe('Match rules by `rule_id`. Included IDs combine with OR.'),
         })
         .strict(),
     })
