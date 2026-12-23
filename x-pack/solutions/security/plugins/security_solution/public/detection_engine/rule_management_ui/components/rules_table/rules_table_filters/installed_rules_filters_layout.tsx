@@ -448,7 +448,15 @@ const InstalledRulesFacetPanel = ({
         hasBorder
         hasShadow={false}
         paddingSize="m"
-        css={maxHeight && { display: 'flex', flexDirection: 'column', maxBlockSize: maxHeight }}
+        css={
+          maxHeight && {
+            display: 'flex',
+            flexDirection: 'column',
+            blockSize: maxHeight,
+            '& > *': { flex: 'none' },
+            '& > [data-test-subj="installedRulesFacetScroll"]': { flex: '1 1 0' },
+          }
+        }
       >
         <EuiFlexGroup
           gutterSize="xs"
@@ -509,7 +517,7 @@ const InstalledRulesFacetPanel = ({
           className="eui-yScrollWithShadows"
           css={{
             minBlockSize: 0,
-            maxBlockSize: maxHeight ? '40rem' : 'min(40rem, 55dvh)',
+            ...(maxHeight ? {} : { maxBlockSize: 'min(40rem, 55dvh)' }),
             overscrollBehaviorY: 'contain',
             scrollbarGutter: 'stable',
           }}
@@ -725,7 +733,10 @@ export const InstalledRulesFiltersLayout = ({ children }: PropsWithChildren) => 
               initialSize={78}
               minSize="520px"
               paddingSize="none"
-              css={isOpen && { paddingInlineStart: euiTheme.size.l }}
+              css={{
+                minBlockSize: sidebarHeight,
+                ...(isOpen && { paddingInlineStart: euiTheme.size.l }),
+              }}
             >
               {renderToolbar(toggleSidebar)}
               {children}
