@@ -11,7 +11,9 @@ import { useKibana } from '../../../../../common/lib/kibana';
 import { URL_PARAM_KEY } from '../../../../../common/hooks/use_url_state';
 import { RULES_TABLE_STATE_STORAGE_KEY } from '../constants';
 import { useRulesTableContext } from './rules_table_context';
+import type { FilterOptions } from '../../../../rule_management/logic/types';
 import type {
+  RulesTableSavedFilter,
   RulesTableStorageSavedState,
   RulesTableUrlSavedState,
 } from './rules_table_saved_state';
@@ -21,6 +23,12 @@ import {
   DEFAULT_RULES_PER_PAGE,
   DEFAULT_SORTING_OPTIONS,
 } from './rules_table_defaults';
+
+/** Saves the tag match mode and exclusions only when they differ from the defaults. */
+const tagOptionsToSave = ({ excludedTags, tagsMatch }: FilterOptions): RulesTableSavedFilter => ({
+  ...(excludedTags?.length ? { excludedTags } : {}),
+  ...(tagsMatch ? { tagsMatch } : {}),
+});
 
 export function useSyncRulesTableSavedState(): void {
   const { state } = useRulesTableContext();
@@ -54,6 +62,9 @@ export function useSyncRulesTableSavedState(): void {
       urlStateToSave.ruleTypes = state.filterOptions.ruleTypes;
       storageStateToSave.ruleTypes = state.filterOptions.ruleTypes;
     }
+
+    Object.assign(urlStateToSave, tagOptionsToSave(state.filterOptions));
+    Object.assign(storageStateToSave, tagOptionsToSave(state.filterOptions));
 
     if (state.filterOptions.severities?.length) {
       urlStateToSave.severities = state.filterOptions.severities;

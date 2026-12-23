@@ -94,7 +94,6 @@ const RulesTableFiltersComponent = ({ selectedTab }: RulesTableFiltersProps) => 
     [selectedTags, setFilterOptions, startTransaction]
   );
 
-  // shortcut: tagsMatch and excludedTags are not in the saved table state, so a reload drops them. Add them to rules_table_saved_state.ts before shipping.
   const tagsMatchAndExclude = useMemo(
     () => ({
       excludedTags: excludedTags ?? [],

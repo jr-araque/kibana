@@ -45,6 +45,7 @@ import {
   DEFAULT_SORTING_OPTIONS,
   getFilterOptionsForTab,
 } from './rules_table_defaults';
+import type { RulesTableSavedFilter } from './rules_table_saved_state';
 import { RuleSource } from './rules_table_saved_state';
 import { useRulesTableSavedState } from './use_rules_table_saved_state';
 import { defaultRangeValue } from '../../../../rule_gaps/constants';
@@ -65,6 +66,13 @@ interface RulesSnoozeSettings {
   isFetching: boolean;
   isError: boolean;
 }
+
+const savedTagFilterOptions = (
+  savedFilter?: RulesTableSavedFilter
+): Pick<FilterOptions, 'excludedTags' | 'tagsMatch'> => ({
+  excludedTags: savedFilter?.excludedTags?.length ? savedFilter.excludedTags : undefined,
+  tagsMatch: savedFilter?.tagsMatch,
+});
 
 export interface RulesTableState {
   /**
@@ -234,6 +242,7 @@ export const RulesTableContextProvider = ({ children }: RulesTableContextProvide
     gapFillStatuses: DEFAULT_FILTER_OPTIONS.gapFillStatuses,
     ruleTypes: savedFilter?.ruleTypes?.length ? savedFilter.ruleTypes : undefined,
     severities: savedFilter?.severities?.length ? savedFilter.severities : undefined,
+    ...savedTagFilterOptions(savedFilter),
   });
 
   const [sortingOptions, setSortingOptions] = useState<SortingOptions>({

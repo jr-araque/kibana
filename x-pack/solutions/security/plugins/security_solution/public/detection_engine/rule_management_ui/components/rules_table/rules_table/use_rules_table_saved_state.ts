@@ -31,6 +31,14 @@ function readStorageState(storage: Storage): RulesTableStorageSavedState | null 
   }
 }
 
+const savedTagOptions = (
+  fromUrl?: RulesTableSavedFilter,
+  fromStorage?: RulesTableSavedFilter
+): RulesTableSavedFilter => ({
+  excludedTags: fromUrl?.excludedTags ?? fromStorage?.excludedTags,
+  tagsMatch: fromUrl?.tagsMatch ?? fromStorage?.tagsMatch,
+});
+
 export function useRulesTableSavedState(): {
   filter?: RulesTableSavedFilter;
   sorting?: RulesTableSavedSorting;
@@ -68,6 +76,7 @@ function validateState(
     tags: filterFromUrl?.tags ?? filterFromStorage?.tags,
     ruleTypes: filterFromUrl?.ruleTypes ?? filterFromStorage?.ruleTypes,
     severities: filterFromUrl?.severities ?? filterFromStorage?.severities,
+    ...savedTagOptions(filterFromUrl, filterFromStorage),
     enabled: filterFromUrl?.enabled ?? filterFromStorage?.enabled,
     ruleExecutionStatus:
       filterFromUrl?.ruleExecutionStatus ?? filterFromStorage?.ruleExecutionStatus,

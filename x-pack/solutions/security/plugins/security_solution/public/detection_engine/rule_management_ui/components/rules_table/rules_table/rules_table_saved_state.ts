@@ -38,6 +38,8 @@ export const RulesTableSavedFilter = lazySchema(() =>
         )
         .catch([]),
       severities: z.array(Severity).catch([]),
+      excludedTags: z.array(z.string()).catch([]),
+      tagsMatch: z.enum(['any', 'all']).catch('all'),
     })
     .partial()
 );

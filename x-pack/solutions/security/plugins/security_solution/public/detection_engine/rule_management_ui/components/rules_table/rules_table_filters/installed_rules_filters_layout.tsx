@@ -16,6 +16,7 @@ import {
   EuiBadge,
   EuiButton,
   EuiButtonEmpty,
+  EuiButtonGroup,
   EuiButtonIcon,
   EuiCheckbox,
   EuiFieldSearch,
@@ -312,7 +313,7 @@ interface TagFacetProps {
 const TagFacet = ({ availableTags, counts, filterTerm }: TagFacetProps) => {
   const {
     state: {
-      filterOptions: { tags },
+      filterOptions: { tags, tagsMatch },
     },
     actions: { setFilterOptions },
   } = useRulesTableContext();
@@ -346,6 +347,23 @@ const TagFacet = ({ availableTags, counts, filterTerm }: TagFacetProps) => {
             placeholder={translations.SEARCH_TAGS}
             aria-label={translations.SEARCH_TAGS}
             data-test-subj="installedRulesTagSearch"
+          />
+          <EuiSpacer size="s" />
+        </>
+      )}
+      {tags.length > 1 && (
+        <>
+          <EuiButtonGroup
+            legend={translations.TAGS_MATCH_LEGEND}
+            buttonSize="compressed"
+            isFullWidth
+            idSelected={tagsMatch ?? 'all'}
+            options={[
+              { id: 'any', label: translations.TAGS_MATCH_ANY },
+              { id: 'all', label: translations.TAGS_MATCH_ALL },
+            ]}
+            onChange={(id) => setFilterOptions({ tagsMatch: id === 'any' ? 'any' : 'all' })}
+            data-test-subj="installedRulesTagsMatch"
           />
           <EuiSpacer size="s" />
         </>

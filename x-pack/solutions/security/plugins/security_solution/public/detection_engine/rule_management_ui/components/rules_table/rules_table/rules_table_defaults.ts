@@ -20,6 +20,8 @@ export const getFilterOptionsForTab = (
 export const DEFAULT_FILTER_OPTIONS: FilterOptions = {
   filter: '',
   tags: [],
+  excludedTags: undefined,
+  tagsMatch: undefined,
   showCustomRules: false,
   showElasticRules: false,
   enabled: undefined,
