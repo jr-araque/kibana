@@ -492,6 +492,31 @@ describe('esqlExecutor', () => {
       ]);
     });
 
+    it('should create alerts for an aggregating query whose rows have _id, without a source document search or warning', async () => {
+      mockedArguments.sharedParams = getSharedParamsMock({
+        ruleParams: getEsqlRuleParams({ query: 'from test-index | stats count = count() by _id' }),
+      });
+      asyncQueryMock().mockResolvedValue({
+        id: 'QUERY-ID',
+        is_running: false,
+        columns: [
+          { name: 'count', type: 'long' },
+          { name: '_id', type: 'keyword' },
+        ],
+        values: [
+          [1, 'doc-1'],
+          [2, 'doc-2'],
+        ],
+      });
+
+      const result = await esqlExecutor(mockedArguments);
+
+      expect(ruleServices.scopedClusterClient.asCurrentUser.search).not.toHaveBeenCalled();
+      expect(ruleServices.alertWithPersistence.mock.calls[0][0]).toHaveLength(2);
+      expect(result.warningMessages).toEqual([]);
+      expect(result.success).toBe(true);
+    });
+
     it('should exclude the events without a source document from the next page of the same run only', async () => {
       // a page with maxSignals + 1 rows makes the executor request another one
       mockedArguments.sharedParams = getSharedParamsMock({
