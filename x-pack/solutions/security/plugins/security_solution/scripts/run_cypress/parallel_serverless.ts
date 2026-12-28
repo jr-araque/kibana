@@ -26,6 +26,7 @@ import { ELASTIC_HTTP_VERSION_HEADER } from '@kbn/core-http-common';
 import { INITIAL_REST_VERSION } from '@kbn/data-views-plugin/server/constants';
 import { createToolingLogger } from '../../common/endpoint/data_loaders/utils';
 import { renderSummaryTable } from './print_run';
+import { retryableFetch } from './retryable_fetch';
 import {
   getOnBeforeHook,
   orderSpecFilesForLoadBalance,
@@ -115,11 +116,14 @@ export function waitForEsStatusGreen(
   const fetchHealthStatusAttempt = async (attemptNum: number) => {
     log.info(`Retry number ${attemptNum} to check if Elasticsearch is green.`);
 
-    const response = await fetch(`${esUrl}/_cluster/health?wait_for_status=green&timeout=50s`, {
-      headers: {
-        Authorization: `Basic ${auth}`,
-      },
-    });
+    const response = await retryableFetch(
+      `${esUrl}/_cluster/health?wait_for_status=green&timeout=50s`,
+      {
+        headers: {
+          Authorization: `Basic ${auth}`,
+        },
+      }
+    );
     if (!response.ok) {
       throw new Error(`${response.status}:${await response.text()}`);
     }
@@ -152,7 +156,7 @@ export function waitForKibanaAvailable(
 ): Promise<void> {
   const fetchKibanaStatusAttempt = async (attemptNum: number) => {
     log.info(`Retry number ${attemptNum} to check if kibana is available.`);
-    const response = await fetch(`${kbUrl}/api/status`, {
+    const response = await retryableFetch(`${kbUrl}/api/status`, {
       headers: {
         Authorization: `Basic ${auth}`,
       },
@@ -190,7 +194,7 @@ export function waitForEsAccess(esUrl: string, auth: string, projectId: string):
   const fetchEsAccessAttempt = async (attemptNum: number) => {
     log.info(`Retry number ${attemptNum} to check if can be accessed.`);
 
-    const response = await fetch(`${esUrl}`, {
+    const response = await retryableFetch(`${esUrl}`, {
       headers: {
         Authorization: `Basic ${auth}`,
       },
@@ -225,7 +229,7 @@ function waitForKibanaLogin(kbUrl: string, credentials: Credentials): Promise<vo
 
   const fetchLoginStatusAttempt = async (attemptNum: number) => {
     log.info(`Retry number ${attemptNum} to check if login can be performed.`);
-    const response = await fetch(`${kbUrl}/internal/security/login`, {
+    const response = await retryableFetch(`${kbUrl}/internal/security/login`, {
       method: 'POST',
       headers: API_HEADERS,
       body: JSON.stringify(body),
