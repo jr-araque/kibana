@@ -138,6 +138,8 @@ export function waitForEsStatusGreen(
         log.info(
           `${projectId}: The Elasticsearch URL is not yet reachable. A retry will be triggered soon...`
         );
+      } else {
+        log.info(`${projectId}: ${error.message}`);
       }
     },
     retries: 50,
@@ -209,6 +211,8 @@ export function waitForEsAccess(esUrl: string, auth: string, projectId: string):
         log.info(
           `${projectId}: The elasticsearch url is not yet reachable. A retry will be triggered soon...`
         );
+      } else {
+        log.info(`${projectId}: ${error.message}`);
       }
     },
     retries: 100,

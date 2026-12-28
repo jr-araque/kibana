@@ -7,10 +7,13 @@
 
 /**
  * `fetch` for use inside `pRetry`. Node's `fetch` rejects network errors (ENOTFOUND, ECONNREFUSED...)
- * with `TypeError('fetch failed')`, and p-retry 4 stops on any `TypeError` it does not know as a
- * network error, so it never retries them. Rethrowing as a plain `Error` makes them retryable.
+ * with `TypeError('fetch failed')`, and p-retry 4 stops on any `TypeError` whose message is not in
+ * its list of browser network errors. Rethrowing them as a plain `Error` makes them retryable.
+ * Other rejections, such as an invalid URL, are left as they are so they still fail fast.
  */
 export const retryableFetch: typeof fetch = (...args) =>
   fetch(...args).catch((error: Error) => {
-    throw new Error(error.message, { cause: error.cause });
+    if (!(error instanceof TypeError && error.message === 'fetch failed')) throw error;
+    const cause = error.cause as Error | undefined;
+    throw new Error(`${error.message}: ${cause?.message ?? 'unknown cause'}`, { cause });
   });
