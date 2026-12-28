@@ -12,7 +12,7 @@
  * Other rejections, such as an invalid URL, are left as they are so they still fail fast.
  */
 export const retryableFetch: typeof fetch = (...args) =>
-  fetch(...args).catch((error: Error) => {
+  fetch(...args).catch((error: unknown) => {
     if (!(error instanceof TypeError && error.message === 'fetch failed')) throw error;
     const cause = error.cause as Error | undefined;
     throw new Error(`${error.message}: ${cause?.message ?? 'unknown cause'}`, { cause });
