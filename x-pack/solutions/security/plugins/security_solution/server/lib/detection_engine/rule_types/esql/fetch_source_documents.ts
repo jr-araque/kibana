@@ -42,10 +42,24 @@ interface FetchSourceDocumentsArgs {
   primaryTimestamp: TimestampOverride;
   secondaryTimestamp: TimestampOverride | undefined;
 }
+export interface FetchSourceDocumentsResult {
+  documents: Record<string, FetchedDocument[]>;
+  /** true when a search did not read every shard: shard failures, timeout, or skipped/failed clusters */
+  isPartial: boolean;
+  shardFailures: estypes.ShardFailure[];
+}
+
+const isPartialResponse = ({
+  timed_out: timedOut,
+  _shards: shards,
+  _clusters: clusters,
+}: estypes.SearchResponse<SignalSource>): boolean =>
+  timedOut ||
+  shards.failed > 0 ||
+  (clusters?.skipped ?? 0) + (clusters?.partial ?? 0) + (clusters?.failed ?? 0) > 0;
+
 /**
- * fetches source documents by list of their ids
- * it used for a case when non-aggregating has _id property to enrich alert with source document,
- * if some of the properties missed from resulted query
+ * Fetches the source documents of ES|QL result rows by their ids, searching once more for ids a complete search did not find.
  */
 export const fetchSourceDocuments = async ({
   isRuleAggregating,
@@ -61,7 +75,7 @@ export const fetchSourceDocuments = async ({
   to,
   primaryTimestamp,
   secondaryTimestamp,
-}: FetchSourceDocumentsArgs): Promise<Record<string, FetchedDocument[]>> => {
+}: FetchSourceDocumentsArgs): Promise<FetchSourceDocumentsResult> => {
   const ids = results.reduce<string[]>((acc, doc) => {
     if (doc._id) {
       acc.push(doc._id);
@@ -71,35 +85,20 @@ export const fetchSourceDocuments = async ({
 
   // we will fetch source documents only for non-aggregating rules, since aggregating do not have _id
   if (ids.length === 0 || isRuleAggregating) {
-    return {};
+    return { documents: {}, isPartial: false, shardFailures: [] };
   }
 
   const rangeFilter = buildTimeRangeFilter({ to, from, primaryTimestamp, secondaryTimestamp });
-  const filterClauses: estypes.QueryDslQueryContainer[] = [{ ids: { values: ids } }, rangeFilter];
-
-  if (filters && filters.length > 0) {
-    const esFilter = getQueryFilter({
-      query: '',
-      language: 'esql',
-      filters,
-      index: undefined,
-      exceptionFilter: undefined,
-    });
-    filterClauses.push(esFilter);
-  }
-
-  const idsQuery = {
-    query: {
-      bool: {
-        filter: filterClauses,
-        ...(Object.keys(excludedDocuments).length > 0
-          ? {
-              must_not: convertExternalIdsToDSL(excludedDocuments, new Set(ids)),
-            }
-          : {}),
-      },
-    },
-  };
+  const esFilter =
+    filters && filters.length > 0
+      ? getQueryFilter({
+          query: '',
+          language: 'esql',
+          filters,
+          index: undefined,
+          exceptionFilter: undefined,
+        })
+      : undefined;
 
   const sort: estypes.Sort = [
     { [primaryTimestamp]: { order: 'asc', unmapped_type: 'date' } },
@@ -107,52 +106,84 @@ export const fetchSourceDocuments = async ({
       ? [{ [secondaryTimestamp]: { order: 'asc' as const, unmapped_type: 'date' as const } }]
       : []),
   ];
-
-  const searchBody = {
-    query: idsQuery.query,
-    _source: true,
-    fields: ['*'],
-    size: 2 * ids.length, // allows supporting multiple documents with the same _id across different indices
-    runtime_mappings: runtimeMappings,
-    sort,
-  };
   const ignoreUnavailable = true;
 
-  if (loggedRequests) {
-    loggedRequests.push({
-      request: hasLoggedRequestsReachedLimit
-        ? undefined
-        : logQueryRequest(searchBody, { index, ignoreUnavailable }),
-      description: i18n.FIND_SOURCE_DOCUMENTS_REQUEST_DESCRIPTION,
-    });
-  }
+  const searchByIds = async (searchIds: string[]) => {
+    const searchBody = {
+      query: {
+        bool: {
+          filter: [{ ids: { values: searchIds } }, rangeFilter, ...(esFilter ? [esFilter] : [])],
+          ...(Object.keys(excludedDocuments).length > 0
+            ? {
+                must_not: convertExternalIdsToDSL(excludedDocuments, new Set(searchIds)),
+              }
+            : {}),
+        },
+      },
+      _source: true,
+      fields: ['*'],
+      size: 2 * searchIds.length, // allows supporting multiple documents with the same _id across different indices
+      runtime_mappings: runtimeMappings,
+      sort,
+    };
 
-  const searchStart = performance.now();
-  const response = await esClient.search<SignalSource>({
-    index,
-    ...searchBody,
-    ignore_unavailable: ignoreUnavailable,
-  });
-
-  if (loggedRequests) {
-    loggedRequests[loggedRequests.length - 1].duration = Math.round(
-      performance.now() - searchStart
-    );
-  }
-
-  return response.hits.hits.reduce<Record<string, FetchedDocument[]>>((acc, hit) => {
-    if (hit._id) {
-      if (!acc[hit._id]) {
-        acc[hit._id] = [];
-      }
-      acc[hit._id].push({
-        fields: hit.fields,
-        _source: hit._source,
-        _id: hit._id,
-        _index: hit._index,
-        _version: hit._version,
+    if (loggedRequests) {
+      loggedRequests.push({
+        request: hasLoggedRequestsReachedLimit
+          ? undefined
+          : logQueryRequest(searchBody, { index, ignoreUnavailable }),
+        description: i18n.FIND_SOURCE_DOCUMENTS_REQUEST_DESCRIPTION,
       });
     }
-    return acc;
-  }, {});
+
+    const searchStart = performance.now();
+    const response = await esClient.search<SignalSource>({
+      index,
+      ...searchBody,
+      ignore_unavailable: ignoreUnavailable,
+    });
+
+    if (loggedRequests) {
+      loggedRequests[loggedRequests.length - 1].duration = Math.round(
+        performance.now() - searchStart
+      );
+    }
+
+    return response;
+  };
+
+  const firstResponse = await searchByIds(ids);
+  const foundIds = new Set(firstResponse.hits.hits.map((hit) => hit._id));
+  const missingIds = [...new Set(ids)].filter((id) => !foundIds.has(id));
+  // a document indexed right before the run can be searchable on the shard copy the ES|QL query read
+  // and not yet on the copy this search read. Searching again may reach a refreshed copy.
+  // Shard failures would likely repeat, so a partial search is not retried.
+  const responses =
+    missingIds.length > 0 && !isPartialResponse(firstResponse)
+      ? [firstResponse, await searchByIds(missingIds)]
+      : [firstResponse];
+
+  const documents = responses
+    .flatMap((response) => response.hits.hits)
+    .reduce<Record<string, FetchedDocument[]>>((acc, hit) => {
+      if (hit._id) {
+        if (!acc[hit._id]) {
+          acc[hit._id] = [];
+        }
+        acc[hit._id].push({
+          fields: hit.fields,
+          _source: hit._source,
+          _id: hit._id,
+          _index: hit._index,
+          _version: hit._version,
+        });
+      }
+      return acc;
+    }, {});
+
+  return {
+    documents,
+    isPartial: responses.some(isPartialResponse),
+    shardFailures: responses.flatMap((response) => response._shards.failures ?? []),
+  };
 };

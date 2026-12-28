@@ -217,4 +217,27 @@ describe('updateExcludedDocuments', () => {
       ],
     });
   });
+
+  it('should not throw when the last row of a full page has no source document', () => {
+    const excludedDocuments = {};
+
+    updateExcludedDocuments({
+      excludedDocuments,
+      sourceDocuments: {
+        id1: [fetchedDocumentMock],
+        id2: [{ ...fetchedDocumentMock, _id: 'id2' }],
+      },
+      results,
+      isRuleAggregating: false,
+      aggregatableTimestampField: '@timestamp',
+      searchExhausted: false,
+    });
+
+    expect(excludedDocuments).toEqual({
+      auditbeat: [
+        { id: 'id1', timestamp: '2025-04-28T10:00:00Z' },
+        { id: 'id2', timestamp: '2025-04-28T10:00:00Z' },
+      ],
+    });
+  });
 });

@@ -52,12 +52,16 @@ const defaultArgs = {
 describe('fetchSourceDocuments', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockEsClient.search.mockResolvedValue({ hits: { hits: [] } } as never);
+    mockEsClient.search.mockResolvedValue({
+      timed_out: false,
+      _shards: { total: 1, successful: 1, failed: 0 },
+      hits: { hits: [] },
+    } as never);
   });
 
   it('should return empty object for aggregating rules', async () => {
     const result = await fetchSourceDocuments({ ...defaultArgs, isRuleAggregating: true });
-    expect(result).toEqual({});
+    expect(result).toEqual({ documents: {}, isPartial: false, shardFailures: [] });
     expect(mockEsClient.search).not.toHaveBeenCalled();
   });
 
@@ -66,7 +70,7 @@ describe('fetchSourceDocuments', () => {
       ...defaultArgs,
       results: [{ field: 'value' }],
     });
-    expect(result).toEqual({});
+    expect(result).toEqual({ documents: {}, isPartial: false, shardFailures: [] });
     expect(mockEsClient.search).not.toHaveBeenCalled();
   });
 
@@ -278,5 +282,78 @@ describe('fetchSourceDocuments', () => {
       { 'event.ingested': { order: 'asc', unmapped_type: 'date' } },
       { '@timestamp': { order: 'asc', unmapped_type: 'date' } },
     ]);
+  });
+
+  describe('source document misses', () => {
+    const hit = (id: string) => ({ _id: id, _index: 'test-index', _source: { id } });
+    const response = (hits: Array<ReturnType<typeof hit>>, extra: object = {}) =>
+      ({
+        timed_out: false,
+        _shards: { total: 1, successful: 1, failed: 0 },
+        hits: { hits },
+        ...extra,
+      }) as never;
+
+    it('should not search again when every id is found', async () => {
+      mockEsClient.search.mockResolvedValueOnce(response([hit('doc-1'), hit('doc-2')]));
+
+      const result = await fetchSourceDocuments(defaultArgs);
+
+      expect(mockEsClient.search).toHaveBeenCalledTimes(1);
+      expect(Object.keys(result.documents)).toEqual(['doc-1', 'doc-2']);
+      expect(result.isPartial).toBe(false);
+    });
+
+    it('should search once more for the ids that were not found and merge the hits', async () => {
+      mockEsClient.search
+        .mockResolvedValueOnce(response([hit('doc-1')]))
+        .mockResolvedValueOnce(response([hit('doc-2')]));
+
+      const result = await fetchSourceDocuments(defaultArgs);
+
+      expect(mockEsClient.search).toHaveBeenCalledTimes(2);
+      const retryArgs = mockEsClient.search.mock.calls[1][0] as {
+        query: { bool: SearchBoolQuery };
+      };
+      expect(retryArgs.query.bool.filter[0]).toEqual({ ids: { values: ['doc-2'] } });
+      expect(Object.keys(result.documents)).toEqual(['doc-1', 'doc-2']);
+    });
+
+    it('should report shard failures of the search and not search again', async () => {
+      const failure = {
+        shard: 0,
+        index: 'test-index',
+        reason: { type: 'illegal_argument_exception' },
+      };
+      mockEsClient.search.mockResolvedValue(
+        response([], { _shards: { total: 2, successful: 1, failed: 1, failures: [failure] } })
+      );
+
+      const result = await fetchSourceDocuments(defaultArgs);
+
+      expect(mockEsClient.search).toHaveBeenCalledTimes(1);
+      expect(result.isPartial).toBe(true);
+      expect(result.shardFailures).toEqual([failure]);
+    });
+
+    it('should report a timed out search as partial', async () => {
+      mockEsClient.search.mockResolvedValue(response([], { timed_out: true }));
+
+      const result = await fetchSourceDocuments(defaultArgs);
+
+      expect(result.isPartial).toBe(true);
+    });
+
+    it('should report skipped or failed remote clusters as partial', async () => {
+      mockEsClient.search.mockResolvedValue(
+        response([], {
+          _clusters: { total: 2, successful: 1, skipped: 1, running: 0, partial: 0, failed: 0 },
+        })
+      );
+
+      const result = await fetchSourceDocuments(defaultArgs);
+
+      expect(result.isPartial).toBe(true);
+    });
   });
 });

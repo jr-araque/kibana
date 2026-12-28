@@ -71,6 +71,27 @@ export const ESQL_SHARD_FAILURE_MESSAGE = (shardFailuresMessage: string) =>
     },
   });
 
+export const ESQL_SOURCE_DOCUMENTS_SHARD_FAILURE_MESSAGE = (shardFailuresMessage: string) =>
+  i18n.translate(
+    'xpack.securitySolution.detectionEngine.esqlRuleType.esqlSourceDocumentsShardFailures',
+    {
+      defaultMessage: `The search for the source documents of the ES|QL events did not run on all shards. Alerts for events without a source document were created from the ES|QL columns only. Shard failures: {shardFailures}`,
+      values: {
+        shardFailures: shardFailuresMessage,
+      },
+    }
+  );
+
+export const ESQL_SOURCE_DOCUMENTS_NOT_FOUND_MESSAGE = (count: number, eventIds: string) =>
+  i18n.translate(
+    'xpack.securitySolution.detectionEngine.esqlRuleType.esqlSourceDocumentsNotFound',
+    {
+      defaultMessage:
+        '{count, plural, one {# event} other {# events}} returned by the ES|QL query had no source document in the follow-up search, so no alerts were created for them. This can happen when an event is indexed shortly before the rule runs. A later run creates the alerts if the rule look-back still covers the events. Event ids: {eventIds}',
+      values: { count, eventIds },
+    }
+  );
+
 export const ESQL_RESPONSE_TOO_LARGE = (errorMessage: string) =>
   i18n.translate('xpack.securitySolution.detectionEngine.esqlRuleType.esqlResponseTooLarge', {
     defaultMessage:

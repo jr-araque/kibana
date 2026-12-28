@@ -52,7 +52,8 @@ export const updateExcludedDocuments = ({
         return acc;
       }, new Set()).size === 1;
 
-    if (lastId) {
+    // the last row has no fetched document when its source document was not found
+    if (lastId && sourceDocuments[lastId]) {
       if (lastIndex === undefined) {
         sourceDocuments[lastId]?.pop();
       } else {

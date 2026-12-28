@@ -32,6 +32,8 @@ import {
   checkMissingIdFieldWarning,
   getReservedMetadataColumns,
   omitReservedMetadataColumns,
+  skipEventsWithoutSourceDocument,
+  getSourceDocumentsNotFoundWarnings,
 } from './utils';
 import { fetchSourceDocuments } from './fetch_source_documents';
 import { buildReasonMessageForEsqlAlert } from '../utils/reason_formatters';
@@ -132,6 +134,7 @@ export const esqlExecutor = async ({
     let iteration = 0;
     let totalEventsFound = 0;
     const removedMetadataColumns = new Set<string>();
+    const eventIdsWithoutSource = new Set<string>();
     try {
       while (result.createdSignalsCount <= tuple.maxSignals) {
         const totalExcludedDocumentsLength = Object.values(excludedDocuments).reduce(
@@ -206,7 +209,7 @@ export const esqlExecutor = async ({
         getReservedMetadataColumns(results).forEach((column) => removedMetadataColumns.add(column));
         const index = getIndexListFromEsqlQuery(completeRule.ruleParams.query);
 
-        const sourceDocuments = await fetchSourceDocuments({
+        const sourceSearch = await fetchSourceDocuments({
           esClient: services.scopedClusterClient.asCurrentUser,
           results,
           index,
@@ -222,6 +225,16 @@ export const esqlExecutor = async ({
           secondaryTimestamp,
         });
 
+        const { documents: sourceDocuments } = sourceSearch;
+        const { alertRows, skippedEventIds, warningMessages } = skipEventsWithoutSourceDocument({
+          results,
+          sourceSearch,
+          isRuleAggregating,
+          excludedDocuments,
+        });
+        result.warningMessages.push(...warningMessages);
+        skippedEventIds.forEach((id) => eventIdsWithoutSource.add(id));
+
         const isAlertSuppressionActive = await getIsAlertSuppressionActive({
           alertSuppression: completeRule.ruleParams.alertSuppression,
           licensing,
@@ -232,7 +245,7 @@ export const esqlExecutor = async ({
           completeRule.ruleParams.query
         );
 
-        const syntheticHits: Array<estypes.SearchHit<SignalSource>> = results.map((document) => {
+        const syntheticHits: Array<estypes.SearchHit<SignalSource>> = alertRows.map((document) => {
           const { _id, _version, _index, ...esqlResult } = document;
 
           const sourceDocument = getSourceDocument(sourceDocuments, _id, _index);
@@ -376,6 +389,8 @@ export const esqlExecutor = async ({
     if (removedMetadataColumns.size > 0) {
       result.warningMessages.push(getReservedMetadataColumnsWarning([...removedMetadataColumns]));
     }
+
+    result.warningMessages.push(...getSourceDocumentsNotFoundWarnings(eventIdsWithoutSource));
 
     result.totalEventsFound = totalEventsFound;
 
